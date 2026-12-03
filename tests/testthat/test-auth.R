@@ -221,6 +221,19 @@ test_that("auth functions - reading .databrickscfg", {
   expect_identical(wsid, wsid_w)
 })
 
+test_that("read_databrickscfg errors name the missing profile", {
+  withr::local_dir(withr::local_tempdir())
+  local_mocked_bindings(databricks_config_path = function() "databricks.cfg")
+  writeLines(c("[DEFAULT]", "host = http://some-host"), "databricks.cfg")
+
+  expect_snapshot(
+    read_databrickscfg("host", profile = "missing-profile"),
+    error = TRUE,
+    cran = TRUE
+  )
+  expect_error(read_databrickscfg("token", profile = "DEFAULT"), "Parameter token not found")
+})
+
 test_that("auth functions - m2m credentials from env", {
   local_clear_auth_env()
 
