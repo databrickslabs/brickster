@@ -188,7 +188,9 @@ copy_to.DatabricksConnection <- function(
     cli::cli_abort("Connection is not valid")
   }
   
-  check_data_frame(df)
+  if (!is.data.frame(df)) {
+    cli::cli_abort("df must be a data frame")
+  }
   
   # Note: sql_query_save will handle name generation for temporary objects
   

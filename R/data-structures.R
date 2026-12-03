@@ -89,8 +89,8 @@ aws_attributes <- function(
   ebs_volume_throughput = NULL
 ) {
   # TODO: check inputs
-  availability <- match.arg(availability, several.ok = FALSE)
-  ebs_volume_type <- match.arg(ebs_volume_type, several.ok = FALSE)
+  availability <- match.arg(availability)
+  ebs_volume_type <- match.arg(ebs_volume_type)
 
   obj <- list(
     first_on_demand = first_on_demand,
@@ -180,8 +180,8 @@ azure_attributes <- function(
   spot_bid_max_price = -1
 ) {
   # TODO: check inputs
-  check_number_whole(first_on_demand, min = 1)
-  availability <- paste0(match.arg(availability, several.ok = FALSE), "_AZURE")
+  stopifnot(first_on_demand > 0)
+  availability <- paste0(match.arg(availability), "_AZURE")
 
   obj <- list(
     first_on_demand = first_on_demand,
@@ -205,7 +205,7 @@ is.azure_attributes <- function(x) {
 
 #' Cluster Autoscale
 #'
-#' Range defining the min and max number of cluster workers.
+#' The minimum and maximum worker counts must each be a single positive whole number.
 #'
 #' @param min_workers The minimum number of workers to which the cluster can
 #' scale down when underutilized. It is also the initial number of workers the
@@ -214,15 +214,20 @@ is.azure_attributes <- function(x) {
 #' scale up when overloaded. `max_workers` must be strictly greater than
 #' `min_workers`.
 #'
+#' @returns An `AutoScale` list with `min_workers` and `max_workers`.
 #' @seealso [db_cluster_create()], [db_cluster_edit()]
 #' @family Cluster Objects
 #'
 #' @export
 cluster_autoscale <- function(min_workers, max_workers) {
-  check_number_whole(min_workers, min = 1)
-  check_number_whole(max_workers)
-  if (min_workers >= max_workers) {
-    cli::cli_abort("{.arg min_workers} must be smaller than {.arg max_workers}.")
+  if (!rlang::is_scalar_integerish(min_workers, finite = TRUE) || min_workers < 1) {
+    cli::cli_abort("{.arg min_workers} must be a single positive whole number.")
+  }
+  if (!rlang::is_scalar_integerish(max_workers, finite = TRUE) || max_workers < 1) {
+    cli::cli_abort("{.arg max_workers} must be a single positive whole number.")
+  }
+  if (max_workers <= min_workers) {
+    cli::cli_abort("{.arg max_workers} must be greater than {.arg min_workers}.")
   }
 
   obj <- list(
@@ -339,7 +344,7 @@ s3_storage_info <- function(
   kms_key = NULL,
   canned_acl = NULL
 ) {
-  encryption_type <- match.arg(encryption_type, several.ok = FALSE)
+  encryption_type <- match.arg(encryption_type)
 
   obj <- list(
     destination = destination,
@@ -379,9 +384,8 @@ is.s3_storage_info <- function(x) {
 #'
 #' @export
 cluster_log_conf <- function(dbfs = NULL, s3 = NULL) {
-  if (is.null(dbfs) == is.null(s3)) {
-    cli::cli_abort("Exactly one of {.arg dbfs} or {.arg s3} must be supplied.")
-  }
+  # dbfs or s3 must be specified - but not both
+  stopifnot(xor(is.null(dbfs), is.null(s3)))
 
   if (!is.null(dbfs)) {
     stopifnot(is.dbfs_storage_info(dbfs))
@@ -844,10 +848,10 @@ email_notifications <- function(
   on_failure = NULL,
   no_alert_for_skipped_runs = TRUE
 ) {
-  check_character(on_start, allow_null = TRUE)
-  check_character(on_success, allow_null = TRUE)
-  check_character(on_failure, allow_null = TRUE)
-  check_bool(no_alert_for_skipped_runs)
+  stopifnot(is.null(on_start) || is.character(on_start))
+  stopifnot(is.null(on_success) || is.character(on_success))
+  stopifnot(is.null(on_failure) || is.character(on_failure))
+  stopifnot(is.logical(no_alert_for_skipped_runs))
 
   obj <- list(
     on_start = on_start,
@@ -891,7 +895,7 @@ cron_schedule <- function(
   timezone_id = "Etc/UTC",
   pause_status = c("UNPAUSED", "PAUSED")
 ) {
-  pause_status <- match.arg(pause_status, several.ok = FALSE)
+  pause_status <- match.arg(pause_status)
 
   obj <- list(
     quartz_cron_expression = quartz_cron_expression,
@@ -962,7 +966,7 @@ access_control_req_user <- function(
   user_name,
   permission_level = c("CAN_MANAGE", "CAN_MANAGE_RUN", "CAN_VIEW", "IS_OWNER")
 ) {
-  permission_level <- match.arg(permission_level, several.ok = FALSE)
+  permission_level <- match.arg(permission_level)
 
   obj <- list(
     user_name = user_name,
@@ -999,7 +1003,7 @@ access_control_req_group <- function(
   group,
   permission_level = c("CAN_MANAGE", "CAN_MANAGE_RUN", "CAN_VIEW")
 ) {
-  permission_level <- match.arg(permission_level, several.ok = FALSE)
+  permission_level <- match.arg(permission_level)
 
   obj <- list(
     group_name = group,
@@ -1638,7 +1642,7 @@ is.embedding_source_column <- function(x) {
 #'
 #' @export
 embedding_vector_column <- function(name, dimension) {
-  check_number_whole(dimension, min = 1)
+  stopifnot(is.numeric(dimension))
 
   obj <- list(
     name = name,

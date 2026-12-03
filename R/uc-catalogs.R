@@ -18,7 +18,7 @@ db_uc_catalogs_list <- function(max_results = 1000,
                                 host = db_host(), token = db_token(),
                                 perform_request = TRUE) {
 
-  check_number_whole(max_results, max = 1000, allow_null = TRUE)
+  stopifnot(max_results <= 1000)
 
   req <- db_request(
     endpoint = "unity-catalog/catalogs",

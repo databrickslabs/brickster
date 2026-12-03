@@ -1,4 +1,1 @@
-utils::globalVariables("displayHTML")
-
-#' @import rlang
-NULL
+utils::globalVariables(c("displayHTML"))

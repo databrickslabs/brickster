@@ -84,15 +84,11 @@ db_workspace_export <- function(
   direct_download = FALSE,
   perform_request = TRUE
 ) {
-  format <- match.arg(format, several.ok = FALSE)
-  check_bool(direct_download)
+  format <- match.arg(format)
+  stopifnot(is.logical(direct_download))
 
   if (direct_download) {
-    if (is.null(output_path)) {
-      cli::cli_abort(
-        "{.arg output_path} must be supplied when {.code direct_download = TRUE}."
-      )
-    }
+    stopifnot(!is.null(output_path))
   }
 
   body <- list(
@@ -203,7 +199,7 @@ db_workspace_import <- function(
   token = db_token(),
   perform_request = TRUE
 ) {
-  format <- match.arg(format, several.ok = FALSE)
+  format <- match.arg(format)
 
   if (!is.null(language)) {
     stopifnot(language %in% c("SCALA", "PYTHON", "SQL", "R"))
