@@ -15,8 +15,11 @@ cluster will have after creation.}
 scale up when overloaded. \code{max_workers} must be strictly greater than
 \code{min_workers}.}
 }
+\value{
+An \code{AutoScale} list with \code{min_workers} and \code{max_workers}.
+}
 \description{
-Range defining the min and max number of cluster workers.
+The minimum and maximum worker counts must each be a single positive whole number.
 }
 \seealso{
 \code{\link[=db_cluster_create]{db_cluster_create()}}, \code{\link[=db_cluster_edit]{db_cluster_edit()}}

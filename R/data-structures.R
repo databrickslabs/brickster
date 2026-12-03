@@ -205,7 +205,7 @@ is.azure_attributes <- function(x) {
 
 #' Cluster Autoscale
 #'
-#' Range defining the min and max number of cluster workers.
+#' The minimum and maximum worker counts must each be a single positive whole number.
 #'
 #' @param min_workers The minimum number of workers to which the cluster can
 #' scale down when underutilized. It is also the initial number of workers the
@@ -214,13 +214,21 @@ is.azure_attributes <- function(x) {
 #' scale up when overloaded. `max_workers` must be strictly greater than
 #' `min_workers`.
 #'
+#' @returns An `AutoScale` list with `min_workers` and `max_workers`.
 #' @seealso [db_cluster_create()], [db_cluster_edit()]
 #' @family Cluster Objects
 #'
 #' @export
 cluster_autoscale <- function(min_workers, max_workers) {
-  stopifnot(min_workers > 0)
-  stopifnot(min_workers < max_workers)
+  if (!rlang::is_scalar_integerish(min_workers, finite = TRUE) || min_workers < 1) {
+    cli::cli_abort("{.arg min_workers} must be a single positive whole number.")
+  }
+  if (!rlang::is_scalar_integerish(max_workers, finite = TRUE) || max_workers < 1) {
+    cli::cli_abort("{.arg max_workers} must be a single positive whole number.")
+  }
+  if (max_workers <= min_workers) {
+    cli::cli_abort("{.arg max_workers} must be greater than {.arg min_workers}.")
+  }
 
   obj <- list(
     min_workers = min_workers,

@@ -353,6 +353,18 @@ test_that("email notification object behaviour", {
 })
 
 
+test_that("cluster_autoscale requires one whole number per worker count", {
+  invalid_counts <- list(1.5, Inf, NA_integer_, numeric(), c(2, 3), "2")
+  purrr::walk(invalid_counts, function(count) {
+    expect_error(cluster_autoscale(count, 4), "min_workers.*single positive whole number")
+    expect_error(cluster_autoscale(1, count), "max_workers.*single positive whole number")
+  })
+
+  autoscale <- cluster_autoscale(1L, 4)
+  expect_identical(autoscale$min_workers, 1L)
+  expect_identical(autoscale$max_workers, 4)
+})
+
 test_that("cluster objects behaviour", {
   # cluster autoscale
   expect_s3_class(
@@ -362,7 +374,7 @@ test_that("cluster objects behaviour", {
   expect_true(is.cluster_autoscale(autoscale))
 
   expect_error(cluster_autoscale(min_workers = 2, max_workers = 0))
-  expect_error(cluster_autoscale(min_workers = 2, max_workers = 2))
+  expect_error(cluster_autoscale(min_workers = 2, max_workers = 2), "greater than")
   expect_error(cluster_autoscale(min_workers = -2, max_workers = 2))
   expect_error(cluster_autoscale(min_workers = 2))
   expect_error(cluster_autoscale(max_workers = 2))

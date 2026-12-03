@@ -2,6 +2,7 @@
 
 -   Errors for a profile missing from `.databrickscfg` now name the profile and no longer wrap the config file path in stray backticks.
 -   `email_notifications()` no longer fails when `on_start`, `on_success`, or `on_failure` is left at its `NULL` default.
+-   `cluster_autoscale()` now rejects fractional, non-finite, and multi-value worker counts before a cluster request is sent.
 
 # brickster 0.2.16
 
