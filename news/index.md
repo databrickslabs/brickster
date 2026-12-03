@@ -7,6 +7,9 @@
 - [`email_notifications()`](https://databrickslabs.github.io/brickster/reference/email_notifications.md)
   no longer fails when `on_start`, `on_success`, or `on_failure` is left
   at its `NULL` default.
+- [`cluster_autoscale()`](https://databrickslabs.github.io/brickster/reference/cluster_autoscale.md)
+  now rejects fractional, non-finite, and multi-value worker counts
+  before a cluster request is sent.
 
 ## brickster 0.2.16
 

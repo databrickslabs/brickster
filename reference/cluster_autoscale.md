@@ -1,6 +1,7 @@
 # Cluster Autoscale
 
-Range defining the min and max number of cluster workers.
+The minimum and maximum worker counts must each be a single positive
+whole number.
 
 ## Usage
 
@@ -20,6 +21,10 @@ cluster_autoscale(min_workers, max_workers)
 
   The maximum number of workers to which the cluster can scale up when
   overloaded. `max_workers` must be strictly greater than `min_workers`.
+
+## Value
+
+An `AutoScale` list with `min_workers` and `max_workers`.
 
 ## See also
 

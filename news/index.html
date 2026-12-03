@@ -50,6 +50,8 @@
 <ul><li>Errors for a profile missing from <code>.databrickscfg</code> now name the profile and no longer wrap the config file path in stray backticks.</li>
 <li>
 <code><a href="../reference/email_notifications.html">email_notifications()</a></code> no longer fails when <code>on_start</code>, <code>on_success</code>, or <code>on_failure</code> is left at its <code>NULL</code> default.</li>
+<li>
+<code><a href="../reference/cluster_autoscale.html">cluster_autoscale()</a></code> now rejects fractional, non-finite, and multi-value worker counts before a cluster request is sent.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.16" id="brickster-0216">brickster 0.2.16<a class="anchor" aria-label="anchor" href="#brickster-0216"></a></h2><p class="text-muted">CRAN release: 2026-11-16</p>
