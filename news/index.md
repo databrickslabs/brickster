@@ -2,6 +2,8 @@
 
 ## brickster (development version)
 
+- Errors for a profile missing from `.databrickscfg` now name the
+  profile and no longer wrap the config file path in stray backticks.
 - [`email_notifications()`](https://databrickslabs.github.io/brickster/reference/email_notifications.md)
   no longer fails when `on_start`, `on_success`, or `on_failure` is left
   at its `NULL` default.
