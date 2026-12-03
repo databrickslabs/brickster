@@ -222,13 +222,15 @@ test_that("auth functions - reading .databrickscfg", {
 })
 
 test_that("read_databrickscfg errors name the missing profile", {
-  local_clear_auth_env()
-  withr::local_envvar(DATABRICKS_CONFIG_FILE = "databricks.cfg")
-  withr::local_file("databricks.cfg", {
-    writeLines(c("[DEFAULT]", "host = http://some-host"), "databricks.cfg")
-  })
+  withr::local_dir(withr::local_tempdir())
+  local_mocked_bindings(databricks_config_path = function() "databricks.cfg")
+  writeLines(c("[DEFAULT]", "host = http://some-host"), "databricks.cfg")
 
-  expect_error(read_databrickscfg("host", profile = "missing-profile"), "missing-profile")
+  expect_snapshot(
+    read_databrickscfg("host", profile = "missing-profile"),
+    error = TRUE,
+    cran = TRUE
+  )
   expect_error(read_databrickscfg("token", profile = "DEFAULT"), "Parameter token not found")
 })
 
