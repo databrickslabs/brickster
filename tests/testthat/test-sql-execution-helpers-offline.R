@@ -126,7 +126,7 @@ purrr::walk(
             req$url,
             paste0("https://inline.test/api/2.0/sql/statements/stmt-inline/result/chunks/", index)
           )
-          expect_identical(rlang::wref_value(req$headers$Authorization), "Bearer inline-token")
+          expect_identical(httr2::req_get_headers(req, "reveal")$Authorization, "Bearer inline-token")
           expect_equal(req$options$timeout_ms, 17000)
           fixture$chunks[[index + 1L]]
         },

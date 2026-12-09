@@ -914,7 +914,7 @@ purrr::walk(c("get", "fetch", "fetch-limited"), function(method) {
           req$url,
           paste0("https://dbi-inline.test/api/2.0/sql/statements/stmt-inline/result/chunks/", index)
         )
-        expect_identical(rlang::wref_value(req$headers$Authorization), "Bearer test_token")
+        expect_identical(httr2::req_get_headers(req, "reveal")$Authorization, "Bearer test_token")
         expect_equal(req$options$timeout_ms, 23000)
         fixture$chunks[[index + 1L]]
       },
