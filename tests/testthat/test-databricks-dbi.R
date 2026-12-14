@@ -306,6 +306,35 @@ test_that("an invalid typed overwrite leaves existing data intact", {
   expect_identical(dbReadTable(con, name)$id, 123L)
 })
 
+test_that("inline arrays and structs round-trip and append by field name", {
+  skip_on_cran()
+  skip_unless_warehouse_available()
+  con <- dbConnect(
+    DatabricksSQL(), warehouse_id = Sys.getenv("DATABRICKS_WAREHOUSE_ID"),
+    show_progress = FALSE
+  )
+  withr::defer(dbDisconnect(con))
+  name <- fs::path_file(fs::file_temp(pattern = "brickster_nested_"))
+  value <- data.frame(id = 1:3)
+  value$items <- list(c(1L, NA_integer_), integer(), NULL)
+  value$meta <- data.frame(a = 1:3, b = 4:6)
+  dbWriteTable(con, name, value)
+  withr::defer(dbRemoveTable(con, name))
+
+  extra <- data.frame(id = 4L)
+  extra$items <- list(7L)
+  extra$meta <- list(list(b = 22L, a = 11L))
+  dbAppendTable(con, name, extra)
+  out <- dbGetQuery(con, paste(
+    "SELECT id, to_json(items) AS items, meta.a AS a, meta.b AS b FROM",
+    dbQuoteIdentifier(con, name), "ORDER BY id"
+  ))
+  expect_identical(out$id, 1:4)
+  expect_identical(out$items, c("[1,null]", "[]", NA_character_, "[7]"))
+  expect_identical(out$a, c(1:3, 11L))
+  expect_identical(out$b, c(4:6, 22L))
+})
+
 test_that("volume writes preserve field types across appends and replacements", {
   skip_on_cran()
   staging_volume <- Sys.getenv("DATABRICKS_TEST_VOLUME")
