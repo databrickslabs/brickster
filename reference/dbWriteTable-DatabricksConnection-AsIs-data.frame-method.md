@@ -37,7 +37,11 @@ dbWriteTable(
 
 - overwrite:
 
-  If `TRUE`, overwrite existing table
+  If `TRUE`, replace the destination in one statement. With explicit
+  `field.types`, this first loads a managed staging table in the same
+  schema and replaces the target with a `DEEP CLONE`. This requires
+  table creation privileges, clone support and extra storage. The
+  staging table is dropped on exit.
 
 - append:
 

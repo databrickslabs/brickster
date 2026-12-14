@@ -155,7 +155,7 @@ For data larger than 50k rows
 [brickster](https://github.com/databrickslabs/brickster) will only
 permit the use of method (2), which requires `staging_volume` to be
 specified when establishing the connection, or directly to
-`dbWriteQuery`.
+[`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html).
 
 When `field.types` is supplied, volume-based writes create the declared
 schema before inserting the staged data. For example,
@@ -167,9 +167,20 @@ declared limits. Appends insert into the existing schema, including when
 the data frame’s column order differs. Without overrides, table creation
 infers types from Parquet.
 
-Creating or replacing an explicit schema and loading its data are
-separate SQL statements. If loading fails, the newly created or replaced
-table can be empty.
+With `overwrite = TRUE`, an existing table is replaced only after the
+incoming rows can be loaded. Inferred schemas use a single
+`CREATE OR REPLACE TABLE AS SELECT` statement. For explicit
+`field.types`, brickster first loads a uniquely named managed table in
+the destination schema. It uses `DEEP CLONE` to replace the destination
+and preserve constraints such as `VARCHAR(10)`. This requires permission
+to create a table in that schema, support for deep clones and temporary
+storage for a second copy. The staging table inherits the schema’s
+access rules. Brickster tries to remove it on success and failure and
+warns with its name if cleanup fails.
+
+For a new table created with `overwrite = FALSE`, schema creation and
+insertion can use separate statements. A failed insert can leave that
+new table empty.
 
 Ensure that `staging_volume` is a valid Volume path and you have
 permission to write files.
@@ -177,7 +188,7 @@ permission to write files.
 ``` r
 
 # small data (150 rows)
-# creates the table schema explicitly then inserts rows inline
+# replaces the table from inline values in one statement
 dbWriteTable(
   conn = con,
   name = Id(catalog = "<catalog>", schema = "<schema>", table = "<table>"),

@@ -248,7 +248,7 @@ with <code>READ_FILES</code> as the data source</li>
 <p>For data larger than 50k rows <a href="https://github.com/databrickslabs/brickster" class="external-link">brickster</a> will only
 permit the use of method (2), which requires <code>staging_volume</code>
 to be specified when establishing the connection, or directly to
-<code>dbWriteQuery</code>.</p>
+<code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable()</a></code>.</p>
 <p>When <code>field.types</code> is supplied, volume-based writes create
 the declared schema before inserting the staged data. For example,
 <code>field.types = c(id = "BIGINT", amount = "DECIMAL(12, 2)", code = "VARCHAR(10)")</code>
@@ -258,14 +258,25 @@ incoming values and enforces the declared limits. Appends insert into
 the existing schema, including when the data frame’s column order
 differs. Without overrides, table creation infers types from
 Parquet.</p>
-<p>Creating or replacing an explicit schema and loading its data are
-separate SQL statements. If loading fails, the newly created or replaced
-table can be empty.</p>
+<p>With <code>overwrite = TRUE</code>, an existing table is replaced
+only after the incoming rows can be loaded. Inferred schemas use a
+single <code>CREATE OR REPLACE TABLE AS SELECT</code> statement. For
+explicit <code>field.types</code>, brickster first loads a uniquely
+named managed table in the destination schema. It uses
+<code>DEEP CLONE</code> to replace the destination and preserve
+constraints such as <code>VARCHAR(10)</code>. This requires permission
+to create a table in that schema, support for deep clones and temporary
+storage for a second copy. The staging table inherits the schema’s
+access rules. Brickster tries to remove it on success and failure and
+warns with its name if cleanup fails.</p>
+<p>For a new table created with <code>overwrite = FALSE</code>, schema
+creation and insertion can use separate statements. A failed insert can
+leave that new table empty.</p>
 <p>Ensure that <code>staging_volume</code> is a valid Volume path and
 you have permission to write files.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># small data (150 rows)</span></span>
-<span><span class="co"># creates the table schema explicitly then inserts rows inline</span></span>
+<span><span class="co"># replaces the table from inline values in one statement</span></span>
 <span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable</a></span><span class="op">(</span></span>
 <span>  conn <span class="op">=</span> <span class="va">con</span>,</span>
 <span>  name <span class="op">=</span> <span class="fu"><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">Id</a></span><span class="op">(</span>catalog <span class="op">=</span> <span class="st">"&lt;catalog&gt;"</span>, schema <span class="op">=</span> <span class="st">"&lt;schema&gt;"</span>, table <span class="op">=</span> <span class="st">"&lt;table&gt;"</span><span class="op">)</span>,</span>

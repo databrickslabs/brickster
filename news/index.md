@@ -2,6 +2,10 @@
 
 ## brickster (development version)
 
+- `dbWriteTable(overwrite = TRUE)` protects the original table when
+  loading fails. Inferred schemas use one replacement query. Explicit
+  `field.types` require a staging table in the destination schema and
+  support for `DEEP CLONE`.
 - [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)
   validates `field.types` before staging data and prepares inline values
   before creating a table.
