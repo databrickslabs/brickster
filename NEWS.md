@@ -1,5 +1,9 @@
 # brickster (development version)
 
+-   `get_and_start_warehouse()` reports failed starts, including a return to `STOPPED` after `STARTING`.
+-   `get_and_start_warehouse()`, `get_and_start_cluster()` and `wait_for_lib_installs()` stop polling after 20 minutes by default. Pass `poll_timeout = Inf` to wait indefinitely.
+-   `get_and_start_cluster()` avoids starting a cluster that is terminating or in an error state.
+-   `wait_for_lib_installs()` now waits for pending and resolving libraries as well as active installations.
 -   `db_query_update()` accepts `OWNER` and `VIEWER`, includes only supplied fields in the update mask, and rejects empty updates.
 -   `db_repo_update()` requires exactly one non-empty branch or tag and sends only that reference.
 -   `sql_file_task()` leaves the source unset by default so Databricks can select the workspace or Git repository.

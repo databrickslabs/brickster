@@ -8,32 +8,38 @@ get_and_start_warehouse(
   id,
   polling_interval = 5,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = 1200
 )
 }
 \arguments{
 \item{id}{ID of the SQL warehouse.}
 
-\item{polling_interval}{Number of seconds to wait between status checks}
+\item{polling_interval}{Non-negative number of seconds between status checks.}
 
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
 \item{token}{Databricks workspace token, defaults to calling \code{\link[=db_token]{db_token()}}.}
+
+\item{poll_timeout}{Maximum number of seconds to spend polling. Defaults to
+1,200 seconds (20 minutes). Use \code{Inf} to wait indefinitely. The timeout
+does not interrupt an HTTP request in progress or cancel remote work.}
 }
 \value{
-\code{db_sql_warehouse_get()}
+The running warehouse returned by \code{\link[=db_sql_warehouse_get]{db_sql_warehouse_get()}}.
 }
 \description{
 Get and Start Warehouse
 }
 \details{
-Get information regarding a Databricks cluster. If the cluster is
-inactive it will be started and wait until the cluster is active.
+Starts a stopped warehouse once. If startup has already begun,
+waits for it to finish. A warehouse that stops during startup raises
+an error.
 }
 \seealso{
 \code{\link[=db_sql_warehouse_get]{db_sql_warehouse_get()}} and \code{\link[=db_sql_warehouse_start]{db_sql_warehouse_start()}}.
 
-Other Warehouse API: 
+Other Warehouse API:
 \code{\link{db_sql_global_warehouse_get}()},
 \code{\link{db_sql_warehouse_create}()},
 \code{\link{db_sql_warehouse_delete}()},

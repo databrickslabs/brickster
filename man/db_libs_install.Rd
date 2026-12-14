@@ -53,9 +53,10 @@ includes all the wheel files.
 \code{\link[=lib_egg]{lib_egg()}}, \code{\link[=lib_cran]{lib_cran()}}, \code{\link[=lib_jar]{lib_jar()}}, \code{\link[=lib_maven]{lib_maven()}}, \code{\link[=lib_pypi]{lib_pypi()}},
 \code{\link[=lib_whl]{lib_whl()}}
 
-Other Libraries API: 
+Other Libraries API:
 \code{\link{db_libs_all_cluster_statuses}()},
 \code{\link{db_libs_cluster_status}()},
-\code{\link{db_libs_uninstall}()}
+\code{\link{db_libs_uninstall}()},
+\code{\link{wait_for_lib_installs}()}
 }
 \concept{Libraries API}

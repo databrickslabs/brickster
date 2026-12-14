@@ -185,56 +185,43 @@ db_libs_uninstall <- function(
 
 #' Wait for Libraries to Install on Databricks Cluster
 #'
-#' @details
-#' Library installs on Databricks clusters are asynchronous, this function
-#' allows you to repeatedly check installation status of each library.
-#'
-#' Can be used to block any scripts until required dependencies are installed.
+#' @details Waits while any library is pending, resolving or installing.
 #'
 #' @inheritParams db_libs_install
 #' @inheritParams auth_params
 #' @inheritParams get_and_start_cluster
-#' @param allow_failures If `FALSE` (default) will error if any libraries status
-#' is `FAILED`. When `TRUE` any `FAILED` installs will be presented as a
-#' warning.
+#' @param allow_failures If `TRUE`, wait for remaining installations and warn
+#'   about failures. By default, a failed installation raises an error immediately.
 #'
 #' @seealso [db_libs_cluster_status()]
-#'
+#' @family Libraries API
+#' @returns `NULL` when no installations are in progress.
 #' @export
 wait_for_lib_installs <- function(
   cluster_id,
   polling_interval = 5,
   allow_failures = FALSE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = 1200
 ) {
-  # will enter into while loop, saves code outside while
-  lib_statuses <- "INSTALLING"
-
-  # get library statuses until all installed
-  while (any(lib_statuses == "INSTALLING")) {
-    # query for status of libs
-    lib_query <- db_libs_cluster_status(
-      cluster_id = cluster_id,
-      host = host,
-      token = token
-    )
-    lib_statuses <- purrr::map_chr(lib_query$library_statuses, "status")
-
-    # if failures are not allowed and failur occurs then raise an error
-    if (!allow_failures && "FAILED" %in% lib_statuses) {
-      cli::cli_abort("Libraries failed to install on cluster")
+  deadline <- db_poll_deadline(poll_timeout, polling_interval)
+  operation <- paste("library installations on cluster", cluster_id)
+  repeat {
+    response <- db_libs_cluster_status(cluster_id = cluster_id, host = host, token = token)
+    statuses <- purrr::map_chr(response$library_statuses, "status")
+    failures <- sum(statuses == "FAILED")
+    if (failures && !allow_failures) {
+      cli::cli_abort("Libraries failed to install on cluster {.val {cluster_id}}. Check {.fn db_libs_cluster_status} for details.")
     }
 
-    if (!any(lib_statuses == "INSTALLING")) break
-
-    Sys.sleep(polling_interval)
+    active <- intersect(statuses, c("PENDING", "RESOLVING", "INSTALLING"))
+    if (!length(active)) break
+    db_poll_wait(deadline, polling_interval, operation, active)
   }
 
-  if (allow_failures && "FAILED" %in% lib_statuses) {
-    num_failures <- sum(lib_statuses == "FAILED")
-    cli::cli_warn("Failed to install {.val {num_failures}} librar{?y/ies}")
+  if (failures) {
+    cli::cli_warn("Failed to install {.val {failures}} librar{?y/ies}")
   }
-
   NULL
 }

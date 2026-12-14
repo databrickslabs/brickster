@@ -30,9 +30,10 @@ Get Status of Libraries on Cluster
 \seealso{
 \code{\link[=wait_for_lib_installs]{wait_for_lib_installs()}}
 
-Other Libraries API: 
+Other Libraries API:
 \code{\link{db_libs_all_cluster_statuses}()},
 \code{\link{db_libs_install}()},
-\code{\link{db_libs_uninstall}()}
+\code{\link{db_libs_uninstall}()},
+\code{\link{wait_for_lib_installs}()}
 }
 \concept{Libraries API}

@@ -38,9 +38,10 @@ Uninstalling libraries that are not installed on the cluster has no impact
 but is not an error.
 }
 \seealso{
-Other Libraries API: 
+Other Libraries API:
 \code{\link{db_libs_all_cluster_statuses}()},
 \code{\link{db_libs_cluster_status}()},
-\code{\link{db_libs_install}()}
+\code{\link{db_libs_install}()},
+\code{\link{wait_for_lib_installs}()}
 }
 \concept{Libraries API}

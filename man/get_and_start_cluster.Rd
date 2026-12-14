@@ -9,35 +9,39 @@ get_and_start_cluster(
   polling_interval = 5,
   host = db_host(),
   token = db_token(),
-  silent = FALSE
+  silent = FALSE,
+  poll_timeout = 1200
 )
 }
 \arguments{
 \item{cluster_id}{Canonical identifier for the cluster.}
 
-\item{polling_interval}{Number of seconds to wait between status checks}
+\item{polling_interval}{Non-negative number of seconds between status checks.}
 
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
 \item{token}{Databricks workspace token, defaults to calling \code{\link[=db_token]{db_token()}}.}
 
-\item{silent}{Boolean (default: \code{FALSE}), will emit cluster state progress
-if \code{TRUE}.}
+\item{silent}{If \code{TRUE}, suppress cluster startup progress.}
+
+\item{poll_timeout}{Maximum number of seconds to spend polling. Defaults to
+1,200 seconds (20 minutes). Use \code{Inf} to wait indefinitely. The timeout
+does not interrupt an HTTP request in progress or cancel remote work.}
 }
 \value{
-\code{db_cluster_get()}
+The last \code{\link[=db_cluster_get]{db_cluster_get()}} response. Check \code{state} for \code{RUNNING},
+\code{TERMINATING} or \code{TERMINATED}.
 }
 \description{
 Get and Start Cluster
 }
 \details{
-Get information regarding a Databricks cluster. If the cluster is
-inactive it will be started and wait until the cluster is active.
+Starts a terminated cluster and waits for it to become active.
 }
 \seealso{
 \code{\link[=db_cluster_get]{db_cluster_get()}} and \code{\link[=db_cluster_start]{db_cluster_start()}}.
 
-Other Clusters API: 
+Other Clusters API:
 \code{\link{db_cluster_create}()},
 \code{\link{db_cluster_edit}()},
 \code{\link{db_cluster_events}()},
@@ -55,7 +59,7 @@ Other Clusters API:
 \code{\link{db_cluster_unpin}()},
 \code{\link{get_latest_dbr}()}
 
-Other Cluster Helpers: 
+Other Cluster Helpers:
 \code{\link{get_latest_dbr}()}
 }
 \concept{Cluster Helpers}
