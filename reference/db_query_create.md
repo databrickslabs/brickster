@@ -27,7 +27,7 @@ db_query_create(
 
 - warehouse_id:
 
-  description
+  ID of the SQL warehouse that runs the query.
 
 - query_text:
 
@@ -57,7 +57,7 @@ db_query_create(
 
 - run_as_mode:
 
-  Sets the "Run as" role for the object.
+  Run the query as its `OWNER` or the current `VIEWER`.
 
 - apply_auto_limit:
 

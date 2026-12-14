@@ -1,6 +1,6 @@
 # Get a SQL Query
 
-Returns the repo with the given repo ID.
+Returns the query with the given ID.
 
 ## Usage
 

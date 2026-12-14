@@ -2,6 +2,18 @@
 
 ## brickster (development version)
 
+- [`db_query_update()`](https://databrickslabs.github.io/brickster/reference/db_query_update.md)
+  accepts `OWNER` and `VIEWER`, includes only supplied fields in the
+  update mask, and rejects empty updates.
+- [`db_repo_update()`](https://databrickslabs.github.io/brickster/reference/db_repo_update.md)
+  requires exactly one non-empty branch or tag and sends only that
+  reference.
+- [`sql_file_task()`](https://databrickslabs.github.io/brickster/reference/sql_file_task.md)
+  leaves the source unset by default so Databricks can select the
+  workspace or Git repository.
+- [`db_jobs_update()`](https://databrickslabs.github.io/brickster/reference/db_jobs_update.md)
+  no longer sends an empty job cluster array when updating unrelated
+  settings.
 - brickster now requires dbplyr 2.5.1 or later. To upgrade, run
   `install.packages("dbplyr")`.
 - dbplyr saves, table analysis and persistent

@@ -72,14 +72,18 @@ Git repository and absolute for workspace paths.</p></dd>
 <dd><p>Optional location type of the SQL file. When set to <code>WORKSPACE</code>,
 the SQL file will be retrieved from the local Databricks workspace. When set
 to <code>GIT</code>, the SQL file will be retrieved from a Git repository defined in
-<code><a href="git_source.html">git_source()</a></code> If the value is empty, the task will use <code>GIT</code> if
-<code><a href="git_source.html">git_source()</a></code> is defined and <code>WORKSPACE</code> otherwise.</p></dd>
+<code><a href="git_source.html">git_source()</a></code>. If omitted, Databricks uses <code>GIT</code> for a job with a Git
+source and <code>WORKSPACE</code> otherwise.</p></dd>
 
 
 <dt id="arg-parameters">parameters<a class="anchor" aria-label="anchor" href="#arg-parameters"></a></dt>
-<dd><p>Named list of paramters to be used for each run of this job.</p></dd>
+<dd><p>Named list of parameters to be used for each run of this job.</p></dd>
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p>A <code>SqlFileTask</code> object for use with <code><a href="job_task.html">job_task()</a></code>.</p>
+    </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p>Other Task Objects:

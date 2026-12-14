@@ -51,7 +51,7 @@ If `perform_request = TRUE`, returns endpoint-specific API output. If
 
 ## Details
 
-Specify either `branch` or `tag`, not both.
+Specify exactly one non-empty `branch` or `tag`.
 
 Updating the repo to a tag puts the repo in a detached HEAD state.
 Before committing new changes, you must update the repo to a branch

@@ -1,6 +1,8 @@
 # Update a SQL Query
 
-Update a SQL Query
+Supply at least one query field. Omitted fields keep their existing
+values. `auto_resolve_display_name` controls conflict resolution and
+cannot be updated on its own.
 
 ## Usage
 
@@ -32,7 +34,7 @@ db_query_update(
 
 - warehouse_id:
 
-  description
+  ID of the SQL warehouse that runs the query.
 
 - query_text:
 
@@ -62,7 +64,7 @@ db_query_update(
 
 - run_as_mode:
 
-  Sets the "Run as" role for the object.
+  Run the query as its `OWNER` or the current `VIEWER`.
 
 - apply_auto_limit:
 

@@ -25,14 +25,18 @@ sql_file_task(path, warehouse_id, source = NULL, parameters = NULL)
   SQL file will be retrieved from the local Databricks workspace. When
   set to `GIT`, the SQL file will be retrieved from a Git repository
   defined in
-  [`git_source()`](https://databrickslabs.github.io/brickster/reference/git_source.md)
-  If the value is empty, the task will use `GIT` if
-  [`git_source()`](https://databrickslabs.github.io/brickster/reference/git_source.md)
-  is defined and `WORKSPACE` otherwise.
+  [`git_source()`](https://databrickslabs.github.io/brickster/reference/git_source.md).
+  If omitted, Databricks uses `GIT` for a job with a Git source and
+  `WORKSPACE` otherwise.
 
 - parameters:
 
-  Named list of paramters to be used for each run of this job.
+  Named list of parameters to be used for each run of this job.
+
+## Value
+
+A `SqlFileTask` object for use with
+[`job_task()`](https://databrickslabs.github.io/brickster/reference/job_task.md).
 
 ## See also
 
