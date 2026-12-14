@@ -235,6 +235,14 @@ query tags documentation</a>.</p>
 <span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbListFields.html" class="external-link">dbListFields</a></span><span class="op">(</span><span class="va">con</span>, <span class="fu"><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">Id</a></span><span class="op">(</span><span class="st">"samples"</span>, <span class="st">"nyctaxi"</span>, <span class="st">"trips"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
+<h3 id="executing-statements">Executing statements<a class="anchor" aria-label="anchor" href="#executing-statements"></a>
+</h3>
+<p><code><a href="https://dbi.r-dbi.org/reference/dbSendStatement.html" class="external-link">dbSendStatement()</a></code> waits for the warehouse to finish and
+reports SQL errors before it returns. Release the result with
+<code><a href="https://dbi.r-dbi.org/reference/dbClearResult.html" class="external-link">dbClearResult()</a></code>. Use <code><a href="https://dbi.r-dbi.org/reference/dbSendQuery.html" class="external-link">dbSendQuery()</a></code> for
+asynchronous queries and <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch()</a></code> to retrieve rows.</p>
+</div>
+<div class="section level3">
 <h3 id="writing-data">Writing Data<a class="anchor" aria-label="anchor" href="#writing-data"></a>
 </h3>
 <p>When writing data (append, overwrite, etc) there are two possible

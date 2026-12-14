@@ -141,6 +141,17 @@ dbListFields(con, I("samples.nyctaxi.trips"))
 dbListFields(con, Id("samples", "nyctaxi", "trips"))
 ```
 
+### Executing statements
+
+[`dbSendStatement()`](https://dbi.r-dbi.org/reference/dbSendStatement.html)
+waits for the warehouse to finish and reports SQL errors before it
+returns. Release the result with
+[`dbClearResult()`](https://dbi.r-dbi.org/reference/dbClearResult.html).
+Use [`dbSendQuery()`](https://dbi.r-dbi.org/reference/dbSendQuery.html)
+for asynchronous queries and
+[`dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html) to retrieve
+rows.
+
 ### Writing Data
 
 When writing data (append, overwrite, etc) there are two possible

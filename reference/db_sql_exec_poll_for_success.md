@@ -10,7 +10,8 @@ db_sql_exec_poll_for_success(
   interval = 1,
   show_progress = TRUE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  resp = NULL
 )
 ```
 
@@ -22,7 +23,8 @@ db_sql_exec_poll_for_success(
 
 - interval:
 
-  Number of seconds between status checks.
+  Maximum seconds between checks. The first delay is at most 0.1 seconds
+  and doubles after each pending response until it reaches this limit.
 
 - show_progress:
 
@@ -37,3 +39,8 @@ db_sql_exec_poll_for_success(
 
   Databricks workspace token, defaults to calling
   [`db_token()`](https://databrickslabs.github.io/brickster/reference/db_token.md).
+
+- resp:
+
+  Optional initial response from
+  [`db_sql_exec_query()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_query.md).

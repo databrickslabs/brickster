@@ -36,6 +36,12 @@ dbSendStatement(conn, statement, ..., query_tags = conn@query_tags)
 
 A DatabricksResult object
 
+## Details
+
+Waits for completion and raises SQL errors before returning. Use
+[`DBI::dbSendQuery()`](https://dbi.r-dbi.org/reference/dbSendQuery.html)
+for asynchronous queries that return data.
+
 ## See also
 
 Other DBI Methods:

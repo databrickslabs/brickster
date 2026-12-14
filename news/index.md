@@ -2,6 +2,13 @@
 
 ## brickster (development version)
 
+- [`dbSendStatement()`](https://dbi.r-dbi.org/reference/dbSendStatement.html)
+  waits for completion and reports SQL errors before returning. Use
+  [`dbSendQuery()`](https://dbi.r-dbi.org/reference/dbSendQuery.html)
+  for asynchronous queries.
+- [`dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html) reports
+  failed or cancelled queries before downloading results. Pending
+  queries poll after 100 ms and back off to one second.
 - [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)
   and
   [`dbAppendTable()`](https://dbi.r-dbi.org/reference/dbAppendTable.html)

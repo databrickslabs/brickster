@@ -89,7 +89,7 @@ db_sql_exec_query(
 
 - wait_timeout:
 
-  String, default is `"10s"`. The time in seconds the call will wait for
+  String, default is `"0s"`. The time in seconds the call will wait for
   the statement's result set as `Ns`, where `N` can be set to `0` or to
   a value between `5` and `50`. When set to `0s`, the statement will
   execute in asynchronous mode and the call will not wait for the

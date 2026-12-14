@@ -77,7 +77,7 @@ db_sql_exec_and_wait(
 
 - wait_timeout:
 
-  Initial wait timeout (default "30s")
+  Initial wait timeout (default "0s")
 
 - disposition:
 
