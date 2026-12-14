@@ -47,7 +47,10 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
-<ul><li>Errors for a profile missing from <code>.databrickscfg</code> now name the profile and no longer wrap the config file path in stray backticks.</li>
+<ul><li>
+<code><a href="https://dbi.r-dbi.org/reference/dbExistsTable.html" class="external-link">dbExistsTable()</a></code> now propagates permission errors and timeouts so <code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable()</a></code> stops before trying to create a table.</li>
+<li>DBI table methods now quote qualified table names consistently and escape embedded backticks.</li>
+<li>Errors for a profile missing from <code>.databrickscfg</code> now name the profile and no longer wrap the config file path in stray backticks.</li>
 <li>
 <code><a href="../reference/email_notifications.html">email_notifications()</a></code> no longer fails when <code>on_start</code>, <code>on_success</code>, or <code>on_failure</code> is left at its <code>NULL</code> default.</li>
 <li>

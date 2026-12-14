@@ -17,7 +17,10 @@ dbQuoteIdentifier(conn, x, ...)
 
 - x:
 
-  Character vector of identifiers to quote
+  Character vector of identifiers to quote. Three-part names are
+  interpreted as `catalog.schema.table`. Use
+  [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) to specify
+  components explicitly, including names that contain literal dots.
 
 - ...:
 

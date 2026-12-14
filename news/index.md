@@ -2,6 +2,12 @@
 
 ## brickster (development version)
 
+- [`dbExistsTable()`](https://dbi.r-dbi.org/reference/dbExistsTable.html)
+  now propagates permission errors and timeouts so
+  [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)
+  stops before trying to create a table.
+- DBI table methods now quote qualified table names consistently and
+  escape embedded backticks.
 - Errors for a profile missing from `.databrickscfg` now name the
   profile and no longer wrap the config file path in stray backticks.
 - [`email_notifications()`](https://databrickslabs.github.io/brickster/reference/email_notifications.md)

@@ -65,7 +65,9 @@
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>Character vector of identifiers to quote</p></dd>
+<dd><p>Character vector of identifiers to quote. Three-part names are
+interpreted as <code>catalog.schema.table</code>. Use <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">DBI::Id()</a></code> to specify
+components explicitly, including names that contain literal dots.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

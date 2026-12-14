@@ -17,7 +17,9 @@ dbExistsTable(conn, name, ...)
 
 - name:
 
-  Table name to check
+  Table name to check. Use `schema.table`, `catalog.schema.table` or
+  [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) for a qualified
+  table name.
 
 - ...:
 
@@ -25,4 +27,5 @@ dbExistsTable(conn, name, ...)
 
 ## Value
 
-`TRUE` if table exists, `FALSE` otherwise
+`TRUE` if the table exists or `FALSE` if the warehouse reports a missing
+table or view. Other errors, including permission failures, propagate.
