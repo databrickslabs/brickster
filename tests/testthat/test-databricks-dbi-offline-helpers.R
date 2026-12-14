@@ -303,14 +303,17 @@ test_that("writes avoid redundant table lookups and preserve identifier componen
   id <- DBI::Id(schema = "s", table = "t`1")
   expect_invisible(dbWriteTable(con, id, data, overwrite = TRUE))
   expect_identical(state$lookups, 0L)
-  expect_identical(state$sql[[1]], "CREATE OR REPLACE TABLE `s`.`t``1` (`a.b.c` INT, `tick``name` STRING)")
+  expect_identical(state$sql, paste0(
+    "CREATE OR REPLACE TABLE `s`.`t``1` AS SELECT CAST(col1 AS INT) AS `a.b.c`, ",
+    "CAST(col2 AS STRING) AS `tick``name` FROM VALUES (1, 'a')"
+  ))
   expect_invisible(dbAppendTable(con, id, data))
   expect_identical(state$lookups, 1L)
-  expect_identical(state$sql[[3]], "INSERT INTO `s`.`t``1` (`a.b.c`, `tick``name`) VALUES (1, 'a')")
+  expect_identical(state$sql[[2]], "INSERT INTO `s`.`t``1` (`a.b.c`, `tick``name`) VALUES (1, 'a')")
 
   expect_invisible(dbAppendTable(con, "c.s.t", data))
   expect_identical(state$lookups, 2L)
-  expect_identical(state$sql[[4]], "INSERT INTO `c`.`s`.`t` (`a.b.c`, `tick``name`) VALUES (1, 'a')")
+  expect_identical(state$sql[[3]], "INSERT INTO `c`.`s`.`t` (`a.b.c`, `tick``name`) VALUES (1, 'a')")
 })
 
 test_that("dbCreateTable preserves non-syntactic field names and their declared types", {
@@ -511,17 +514,10 @@ test_that("dbWriteTable standard path supports binary columns", {
   )
 
   expect_invisible(dbWriteTable(con, "tbl_binary", value, overwrite = TRUE))
-  expect_identical(
-    state$sql[[1]],
-    "CREATE OR REPLACE TABLE `tbl_binary` (`id` INT, `payload` BINARY)"
-  )
-  expect_identical(
-    state$sql[[2]],
-    paste0(
-      "INSERT INTO `tbl_binary` (`id`, `payload`) VALUES ",
-      "(1, X'000FFF'), (2, X''), (3, NULL)"
-    )
-  )
+  expect_identical(state$sql, paste0(
+    "CREATE OR REPLACE TABLE `tbl_binary` AS SELECT CAST(col1 AS INT) AS `id`, ",
+    "CAST(col2 AS BINARY) AS `payload` FROM VALUES (1, X'000FFF'), (2, X''), (3, NULL)"
+  ))
 })
 
 test_that("binary SQL serialization scans columns once", {
@@ -1306,4 +1302,59 @@ test_that("table methods use the same quoted name and preserve literal column na
   expect_identical(tail(state$sql, 3), rep(paste("DESCRIBE TABLE", name), 3))
   expect_error(dbRemoveTable(con, c("a", "b")), "single")
   expect_error(dbExistsTable(con, NA_character_), "single")
+})
+
+purrr::walk(c("CREATE TABLE", "INSERT INTO", "CREATE OR REPLACE"), function(failure) {
+  test_that(paste("typed overwrites clean up after a failed", failure), {
+    con <- make_dbi_test_con(show_progress = FALSE)
+    state <- new.env(parent = emptyenv())
+    state$sql <- character()
+    local_mocked_bindings(
+      db_sql_exec_and_wait = function(statement, ...) {
+        state$sql <- c(state$sql, statement)
+        if (startsWith(statement, failure)) stop("Warehouse rejected the statement")
+        list(status = list(state = "SUCCEEDED"))
+      },
+      .package = "brickster"
+    )
+    key <- DBI::Id(catalog = "cat", schema = "my.schema", table = "t.x")
+    expect_error(
+      dbWriteTable(con, key, data.frame(code = "abc"), overwrite = TRUE,
+                   field.types = c(code = "VARCHAR(3)")),
+      "Warehouse rejected"
+    )
+    stage <- sub("CREATE TABLE (.*) \\(.*", "\\1", state$sql[[1]])
+    expect_true(startsWith(stage, "`cat`.`my.schema`.`brickster_stage_"))
+    if (failure == "CREATE TABLE") {
+      expect_length(state$sql, 1L)
+    } else {
+      expect_identical(state$sql[[2]], paste("INSERT INTO", stage, "(`code`) VALUES ('abc')"))
+      expect_identical(tail(state$sql, 1), paste("DROP TABLE IF EXISTS", stage))
+      if (failure == "INSERT INTO") {
+        expect_length(state$sql, 3L)
+        expect_false(any(grepl("`t.x`", state$sql, fixed = TRUE)))
+      } else {
+        expect_identical(state$sql[[3]], paste("CREATE OR REPLACE TABLE `cat`.`my.schema`.`t.x` DEEP CLONE", stage))
+      }
+    }
+  })
+})
+
+test_that("a staging cleanup failure preserves the original insert failure", {
+  local_mocked_bindings(
+    db_sql_exec_and_wait = function(statement, ...) {
+      if (startsWith(statement, "INSERT")) stop("Rejected rows")
+      if (startsWith(statement, "DROP")) stop("Cleanup failed")
+      list(status = list(state = "SUCCEEDED"))
+    },
+    .package = "brickster"
+  )
+  expect_warning(
+    expect_error(
+      dbWriteTable(make_dbi_test_con(show_progress = FALSE), "target", data.frame(id = 1L),
+                   field.types = c(id = "INT"), overwrite = TRUE),
+      "Rejected rows"
+    ),
+    "Could not drop staging table .*brickster_stage_"
+  )
 })

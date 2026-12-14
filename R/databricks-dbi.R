@@ -822,8 +822,7 @@ setMethod(
       conn,
       quoted_name,
       fields_info$value,
-      fields_info$field_types,
-      overwrite = FALSE
+      fields_info$field_types
     )
     invisible(TRUE)
   }
@@ -856,8 +855,7 @@ setMethod(
       conn,
       quoted_name,
       fields_info$value,
-      fields_info$field_types,
-      overwrite = FALSE
+      fields_info$field_types
     )
     invisible(TRUE)
   }
@@ -1271,7 +1269,11 @@ db_write_table <- function(
 #' @param conn A DatabricksConnection object
 #' @param name Table name (character, Id, or SQL)
 #' @param value Data frame to write
-#' @param overwrite If `TRUE`, overwrite existing table
+#' @param overwrite If `TRUE`, replace the destination in one statement.
+#'   With explicit `field.types`, this first loads a managed staging table
+#'   in the same schema and replaces the target with a `DEEP CLONE`. This
+#'   requires table creation privileges, clone support and extra storage.
+#'   The staging table is dropped on exit.
 #' @param append If `TRUE`, append to existing table
 #' @param row.names If `TRUE`, preserve row names as a column
 #' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
@@ -1292,7 +1294,11 @@ setMethod(
 #' @param conn A DatabricksConnection object
 #' @param name Table name as Id object
 #' @param value Data frame to write
-#' @param overwrite If `TRUE`, overwrite existing table
+#' @param overwrite If `TRUE`, replace the destination in one statement.
+#'   With explicit `field.types`, this first loads a managed staging table
+#'   in the same schema and replaces the target with a `DEEP CLONE`. This
+#'   requires table creation privileges, clone support and extra storage.
+#'   The staging table is dropped on exit.
 #' @param append If `TRUE`, append to existing table
 #' @param row.names If `TRUE`, preserve row names as a column
 #' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
@@ -1313,7 +1319,11 @@ setMethod(
 #' @param conn DatabricksConnection object
 #' @param name Table name as AsIs object (from I())
 #' @param value Data frame to write
-#' @param overwrite If `TRUE`, overwrite existing table
+#' @param overwrite If `TRUE`, replace the destination in one statement.
+#'   With explicit `field.types`, this first loads a managed staging table
+#'   in the same schema and replaces the target with a `DEEP CLONE`. This
+#'   requires table creation privileges, clone support and extra storage.
+#'   The staging table is dropped on exit.
 #' @param append If `TRUE`, append to existing table
 #' @param row.names If `TRUE`, preserve row names as a column
 #' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
@@ -1347,19 +1357,52 @@ db_write_table_standard <- function(
     )
   }
 
-  # Finish local serialization before creating or replacing the table.
-  columns <- paste(db_quote_identifier_parts(names(value)), collapse = ", ")
-  insert <- paste0(
-    "INSERT INTO ", quoted_name, " (", columns, ") VALUES ",
-    db_generate_typed_values_sql(value)
-  )
-  if (!append) {
-    db_create_table_from_data(conn, quoted_name, value, field.types, overwrite = overwrite)
+  source <- paste("VALUES", db_generate_typed_values_sql(value))
+  if (overwrite && !length(field.types)) {
+    # Cast each column once so all-NULL columns also keep their R types.
+    columns <- paste0(
+      "CAST(col", seq_along(value), " AS ", dbDataType(conn, value), ") AS ",
+      db_quote_identifier_parts(names(value)), collapse = ", "
+    )
+    sql <- paste("CREATE OR REPLACE TABLE", quoted_name, "AS SELECT", columns, "FROM", source)
+    db_execute_statement(conn, sql, "INLINE")
+  } else {
+    db_insert_table_data(conn, quoted_name, value, field.types, source, append, overwrite)
   }
-  db_execute_statement(conn, insert, "INLINE")
 
   if (show_progress) {
     cli::cli_progress_done()
+  }
+}
+
+# A cast in CREATE TABLE AS SELECT drops CHAR and VARCHAR length limits.
+# Load an explicit schema before replacing the destination, and drop only
+# a staging table whose creation succeeded in this call.
+db_insert_table_data <- function(conn, quoted_name, value, field.types, source, append, overwrite) {
+  target <- quoted_name
+  if (overwrite) {
+    prefix <- sub("(`([^`]|``)+`|[^.`]+)$", "", as.character(quoted_name))
+    stage <- fs::path_file(fs::file_temp(pattern = "brickster_stage_"))
+    target <- paste0(prefix, db_quote_identifier_parts(stage))
+  }
+
+  if (!append) {
+    db_create_table_from_data(conn, target, value, field.types)
+    if (overwrite) {
+      on.exit(tryCatch(
+        dbExecute(conn, paste("DROP TABLE IF EXISTS", target)),
+        error = function(e) {
+          cli::cli_warn("Could not drop staging table {target}. Remove it manually. {conditionMessage(e)}")
+        }
+      ), add = TRUE)
+    }
+  }
+
+  columns <- paste(db_quote_identifier_parts(names(value)), collapse = ", ")
+  insert <- paste0("INSERT INTO ", target, " (", columns, ") ", source)
+  db_execute_statement(conn, insert, "INLINE")
+  if (overwrite) {
+    dbExecute(conn, paste("CREATE OR REPLACE TABLE", quoted_name, "DEEP CLONE", target))
   }
 }
 
@@ -1369,8 +1412,7 @@ db_create_table_from_data <- function(
   conn,
   quoted_name,
   value,
-  field.types,
-  overwrite = FALSE
+  field.types
 ) {
   # Generate column definitions
   if (is.null(field.types)) {
@@ -1390,8 +1432,7 @@ db_create_table_from_data <- function(
   col_names <- db_quote_identifier_parts(names(value))
   col_defs <- paste(col_names, col_types, collapse = ", ")
 
-  table_keyword <- if (overwrite) "CREATE OR REPLACE TABLE" else "CREATE TABLE"
-  create_sql <- paste0(table_keyword, " ", quoted_name, " (", col_defs, ")")
+  create_sql <- paste0("CREATE TABLE ", quoted_name, " (", col_defs, ")")
   dbExecute(conn, create_sql)
 }
 
@@ -1626,30 +1667,19 @@ db_write_table_volume <- function(
     )
   }
 
-  if (!append && has_field_types) {
-    db_create_table_from_data(
-      conn, quoted_name, value, field.types, overwrite = overwrite
-    )
-  }
-
   read_sql <- paste0(
     "SELECT * FROM READ_FILES(", db_escape_string_literal(volume_dataset_path),
     ", format => 'parquet', schemaEvolutionMode => 'none')"
   )
   if (append || has_field_types) {
-    # INSERT converts Parquet values to the target types; COPY INTO does not.
-    columns <- paste(db_quote_identifier_parts(names(value)), collapse = ", ")
-    write_sql <- paste0(
-      "INSERT INTO ", quoted_name, " (", columns, ") ", read_sql
-    )
+    db_insert_table_data(conn, quoted_name, value, field.types, read_sql, append, overwrite)
   } else {
     write_sql <- paste0(
       if (overwrite) "CREATE OR REPLACE TABLE " else "CREATE TABLE ",
       quoted_name, " AS ", read_sql
     )
+    db_execute_statement(conn, write_sql, "INLINE")
   }
-
-  db_execute_statement(conn, write_sql, "INLINE")
 
   if (show_progress) cli::cli_progress_done()
 }
