@@ -9,19 +9,23 @@ db_sql_exec_poll_for_success(
   interval = 1,
   show_progress = TRUE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  resp = NULL
 )
 }
 \arguments{
 \item{statement_id}{String, query execution \code{statement_id}}
 
-\item{interval}{Number of seconds between status checks.}
+\item{interval}{Maximum seconds between checks. The first delay is at most
+0.1 seconds and doubles after each pending response until it reaches this limit.}
 
 \item{show_progress}{If \code{TRUE}, show progress updates during polling (default: \code{TRUE})}
 
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
 \item{token}{Databricks workspace token, defaults to calling \code{\link[=db_token]{db_token()}}.}
+
+\item{resp}{Optional initial response from \code{\link[=db_sql_exec_query]{db_sql_exec_query()}}.}
 }
 \description{
 Poll a Query Until Successful

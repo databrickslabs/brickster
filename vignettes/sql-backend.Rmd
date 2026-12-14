@@ -150,6 +150,12 @@ dbListFields(con, I("samples.nyctaxi.trips"))
 dbListFields(con, Id("samples", "nyctaxi", "trips"))
 ```
 
+### Executing statements
+
+`dbSendStatement()` waits for the warehouse to finish and reports SQL errors
+before it returns. Release the result with `dbClearResult()`. Use
+`dbSendQuery()` for asynchronous queries and `dbFetch()` to retrieve rows.
+
 ### Writing Data
 
 When writing data (append, overwrite, etc) there are two possible behaviours:

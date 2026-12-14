@@ -354,8 +354,9 @@ setMethod(
   }
 )
 
-# Read-only enforcement
 #' Send statement to Databricks
+#' @details Waits for completion and raises SQL errors before returning.
+#'   Use [DBI::dbSendQuery()] for asynchronous queries that return data.
 #' @param conn A DatabricksConnection object
 #' @param statement SQL statement
 #' @param ... Additional arguments (ignored)
@@ -368,28 +369,13 @@ setMethod(
   signature = c(conn = "DatabricksConnection", statement = "character"),
   function(conn, statement, ..., query_tags = conn@query_tags) {
     db_assert_statement(statement)
-
-    # Execute statement asynchronously
-    resp <- db_sql_exec_query(
-      warehouse_id = conn@warehouse_id,
-      statement = statement,
-      query_tags = query_tags,
-      catalog = if (nzchar(conn@catalog)) conn@catalog else NULL,
-      schema = if (nzchar(conn@schema)) conn@schema else NULL,
-      disposition = "EXTERNAL_LINKS",
-      format = "ARROW_STREAM",
-      wait_timeout = "0s", # Async execution
-      host = conn@host,
-      token = conn@token
-    )
-
-    # Create result object
+    status <- db_execute_statement(conn, statement, "EXTERNAL_LINKS", query_tags)
     new(
       "DatabricksResult",
-      statement_id = resp$statement_id,
+      statement_id = status$statement_id,
       statement = statement,
       connection = conn,
-      completed = FALSE,
+      completed = TRUE,
       rows_fetched = 0
     )
   }
@@ -455,26 +441,12 @@ setMethod("dbFetch", "DatabricksResult", function(
     return(data.frame())
   }
 
-  # Check if we need to poll for completion and start executing step
-  initial_status <- db_sql_exec_status(
+  status <- db_sql_exec_poll_for_success(
     statement_id = res@statement_id,
+    show_progress = show_progress,
     host = res@connection@host,
     token = res@connection@token
   )
-  if (initial_status$status$state %in% c("RUNNING", "PENDING")) {
-    if (show_progress) {
-      cli::cli_progress_step("Executing query")
-    }
-    status <- db_sql_exec_poll_for_success(
-      res@statement_id,
-      show_progress = FALSE,
-      host = res@connection@host,
-      token = res@connection@token
-    )
-  } else {
-    # Already completed
-    status <- initial_status
-  }
 
   results <- db_sql_fetch_results(
     resp = status,

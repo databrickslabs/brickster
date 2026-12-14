@@ -57,7 +57,7 @@ truncated due to the byte limit, then \code{truncated} in the response is set to
 true. When using \code{EXTERNAL_LINKS} disposition, a default byte_limit of
 100 GiB is applied if \code{byte_limit} is not explicitly set.}
 
-\item{wait_timeout}{String, default is \code{"10s"}. The time in seconds the call
+\item{wait_timeout}{String, default is \code{"0s"}. The time in seconds the call
 will wait for the statement's result set as \code{Ns}, where \code{N} can be set to
 \code{0} or to a value between \code{5} and \code{50}.
 When set to \verb{0s}, the statement will execute in asynchronous mode and the

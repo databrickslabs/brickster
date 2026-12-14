@@ -286,6 +286,24 @@ test_that("db_sql_exec_poll_for_success returns on success", {
   expect_identical(state$idx, 3L)
 })
 
+test_that("asynchronous polling starts promptly and backs off to the configured interval", {
+  state <- new.env(parent = emptyenv())
+  state$delays <- numeric()
+  local_mocked_bindings(
+    Sys.sleep = function(time) state$delays <- c(state$delays, time),
+    .package = "base"
+  )
+  local_mocked_bindings(
+    db_sql_exec_status = function(...) {
+      status <- if (length(state$delays) < 6L) "RUNNING" else "SUCCEEDED"
+      list(status = list(state = status))
+    },
+    .package = "brickster"
+  )
+  db_sql_exec_poll_for_success("stmt", show_progress = FALSE)
+  expect_equal(state$delays, c(0.1, 0.2, 0.4, 0.8, 1, 1))
+})
+
 test_that("db_sql_exec_poll_for_success surfaces failures", {
   local_mocked_bindings(
     db_sql_exec_status = function(...) {
@@ -330,4 +348,31 @@ test_that("db_sql_fetch_results uses parallel path for multiple chunks", {
     show_progress = FALSE
   )
   expect_identical(out_parallel, "parallel-path")
+})
+
+test_that("immediate and polled SQL failures preserve literal server messages", {
+  state <- new.env(parent = emptyenv())
+  state$failure <- list(state = "FAILED", error = list(message = "Unknown column {missing_col}"))
+  local_mocked_bindings(
+    db_sql_exec_query = function(statement, ...) {
+      status <- if (statement == "pending") list(state = "PENDING") else state$failure
+      list(statement_id = "stmt-1", status = status)
+    },
+    db_sql_exec_status = function(...) list(status = state$failure),
+    .package = "brickster"
+  )
+
+  purrr::walk(c("failed", "pending"), function(statement) {
+    expect_error(
+      db_sql_query("wh", statement, show_progress = FALSE),
+      "Unknown column {missing_col}", fixed = TRUE
+    )
+  })
+  purrr::walk(c("CANCELED", "CLOSED", "FAILED"), function(status) {
+    state$failure <- list(state = status)
+    expect_error(db_sql_query("wh", "query", show_progress = FALSE), status)
+  })
+  state$failure <- list()
+  expect_error(db_sql_query("wh", "pending", show_progress = FALSE), "unknown")
+  expect_error(db_sql_query("wh", "query", show_progress = FALSE), "unknown")
 })
