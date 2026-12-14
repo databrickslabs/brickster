@@ -9,7 +9,10 @@
 \arguments{
 \item{dbObj}{A DatabricksConnection object}
 
-\item{obj}{R object(s) to get SQL types for}
+\item{obj}{A data frame or list of R columns. Multi-column matrices and
+lists of vectors map to \code{ARRAY}. Data frame columns and named records
+map to \code{STRUCT}. Lists of raw vectors map to \code{BINARY}. Plain lists of
+scalar values keep their existing \code{STRING} mapping.}
 
 \item{...}{Additional arguments (ignored)}
 }
@@ -19,3 +22,12 @@ Character vector of SQL type names
 \description{
 Map R data types to Databricks SQL types
 }
+\seealso{
+Other DBI table writes:
+\code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}
+}
+\concept{DBI table writes}

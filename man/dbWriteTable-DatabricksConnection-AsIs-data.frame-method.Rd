@@ -23,8 +23,13 @@
 
 \item{name}{Table name as AsIs object (from I())}
 
-\item{value}{Data frame to write. For inline SQL, split nested data frames
-and matrices with multiple values per row into separate columns.}
+\item{value}{Data frame to write. Inline writes store multi-column
+matrices and lists of vectors as \code{ARRAY}, and data frame columns and
+named list records as \code{STRUCT}. Use \code{NULL} for a missing array and
+a typed empty vector such as \code{integer()} for an empty array. Lists of
+scalars remain strings and lists of raw vectors remain binary. For
+all-singleton arrays, declare the column in \code{field.types} when creating
+the table. Appends use the destination schema to order struct fields.}
 
 \item{overwrite}{If \code{TRUE}, replace the destination in one statement.
 With explicit \code{field.types}, this first loads a managed staging table
@@ -57,3 +62,12 @@ Defaults to the connection's \code{show_progress} setting.}
 \description{
 Write table to Databricks (AsIs name signature)
 }
+\seealso{
+Other DBI table writes:
+\code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbDataType,DatabricksConnection-method}},
+\code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}
+}
+\concept{DBI table writes}

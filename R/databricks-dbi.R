@@ -627,15 +627,16 @@ setMethod("dbListTables", "DatabricksConnection", function(conn, ...) {
 })
 
 db_table_exists <- function(conn, name) {
+  !is.null(db_table_description(conn, name))
+}
+
+db_table_description <- function(conn, name) {
   db_assert_valid_conn(conn)
   sql <- paste("DESCRIBE TABLE", db_table_identifier(conn, name))
   tryCatch(
-    {
-      dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE)
-      TRUE
-    },
+    dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE),
     brickster_sql_error = function(e) {
-      if (identical(e$sql_state, "42P01")) return(FALSE)
+      if (identical(e$sql_state, "42P01")) return(NULL)
       stop(e)
     }
   )
@@ -1058,33 +1059,147 @@ db_is_binary_column <- function(x) {
     purrr::some(x, is.raw)
 }
 
-#' Map R data types to Databricks SQL types
-#' @param dbObj A DatabricksConnection object
-#' @param obj R object(s) to get SQL types for
-#' @param ... Additional arguments (ignored)
-#' @returns Character vector of SQL type names
-#' @export
-setMethod("dbDataType", "DatabricksConnection", function(dbObj, obj, ...) {
-  # Map R types to Databricks SQL types
-  purrr::map_chr(
-    obj,
-    function(x) {
-      if (db_is_binary_column(x)) {
-        return("BINARY")
-      }
+# Resolve the shape once for the entire column. A batch containing only
+# nulls or singleton arrays still needs the same schema as the other batches.
+db_sql_column <- function(x, target = "", nested = FALSE) {
+  if (is.data.frame(x)) return(db_sql_struct(x, target))
+  if (inherits(x, "POSIXlt")) x <- as.character(x)
+  array <- grepl("^\\s*ARRAY\\s*<", target, ignore.case = TRUE)
+  dims <- dim(x)
+  if (length(dims) > 1L && (array || !is.matrix(x) || ncol(x) != 1L)) {
+    # R stores matrices by column. Each SQL array represents one input row.
+    values <- as.vector(aperm(x, rev(seq_along(dims))))
+    return(purrr::reduce(rev(seq_along(dims)[-1L]), function(column, i) {
+      db_sql_array(column, rep.int(dims[[i]], prod(dims[seq_len(i - 1L)])))
+    }, .init = db_sql_column(values)))
+  }
+  if (db_is_binary_column(x)) return(list(type = "BINARY", values = x))
 
-      switch(
-        class(x)[1],
-        logical = "BOOLEAN",
-        integer = "INT",
-        numeric = "DOUBLE",
-        character = "STRING",
-        Date = "DATE",
-        POSIXct = "TIMESTAMP",
-        "STRING"
-      )
+  if (is.list(x)) {
+    nulls <- purrr::map_lgl(x, is.null)
+    items <- x[!nulls]
+    # Single-value records were flattened in older STRING columns.
+    if (grepl("^\\s*(STRING|VARCHAR|CHAR)\\b", target, ignore.case = TRUE) &&
+        all(lengths(items) == 1L) && !purrr::some(items, is.data.frame)) {
+      return(list(type = "STRING", values = x))
+    }
+    records <- purrr::map_lgl(items, \(item) {
+      is.list(item) && !is.data.frame(item) && !is.null(names(item))
+    })
+    if (any(records)) {
+      if (!all(records) || !purrr::every(items, db_valid_struct_fields)) {
+        cli::cli_abort("Use named lists with distinct field names or {.code NULL} for each struct.")
+      }
+      keys <- unique(unlist(purrr::map(items, names), use.names = FALSE))
+      fields <- purrr::map(rlang::set_names(keys), \(key) purrr::map(x, \(item) item[[key]]))
+      return(db_sql_struct(fields, target, nulls))
+    }
+    if (array || purrr::some(items, \(item) is.list(item) || length(item) != 1L)) {
+      values <- db_combine_sql_values(x)
+      sizes <- purrr::map_int(x, NROW)
+      element_type <- if (array) sub("^[^<]*<(.*)>.*$", "\\1", target) else ""
+      elements <- db_sql_column(values, element_type, nested = TRUE)
+      return(db_sql_array(elements, sizes, nulls))
+    }
+    # Scalar list columns historically store strings. Within a struct or
+    # array the individual scalars instead define the nested field's type.
+    if (nested && length(items)) {
+      values <- db_combine_sql_values(purrr::map(x, \(item) item %||% NA))
+      return(db_sql_column(values))
+    }
+  }
+
+  type <- switch(
+    class(x)[1],
+    logical = "BOOLEAN",
+    integer = "INT",
+    numeric = "DOUBLE",
+    character = "STRING",
+    Date = "DATE",
+    POSIXct = "TIMESTAMP",
+    "STRING"
+  )
+  list(type = type, values = x)
+}
+
+db_combine_sql_values <- function(x) {
+  tryCatch(
+    purrr::list_c(x),
+    error = function(e) {
+      cli::cli_abort("Use compatible types within each array or struct field.", parent = e)
     }
   )
+}
+
+db_sql_array <- function(elements, sizes, nulls = NULL) {
+  list(
+    type = paste0("ARRAY<", elements$type, ">"),
+    elements = elements,
+    offsets = c(0L, cumsum(sizes)),
+    nulls = nulls
+  )
+}
+
+db_valid_struct_fields <- function(fields) {
+  length(fields) > 0L && rlang::is_named(fields) && !anyDuplicated(tolower(names(fields)))
+}
+
+db_sql_struct <- function(fields, target, nulls = NULL) {
+  if (!db_valid_struct_fields(fields)) {
+    cli::cli_abort("Provide at least one struct field and give each field a distinct name.")
+  }
+
+  # Delta matches nested fields by position, even for INSERT BY NAME.
+  if (grepl("^\\s*STRUCT\\s*<", target, ignore.case = TRUE)) {
+    types <- db_struct_field_types(target)
+    positions <- match(tolower(names(types)), tolower(names(fields)))
+    extra <- names(fields)[!seq_along(fields) %in% positions]
+    if (length(extra)) {
+      cli::cli_abort("The destination struct has no field named {.val {extra}}. Check the field names.")
+    }
+    columns <- purrr::map2(types, positions, function(type, i) {
+      if (is.na(i)) return(list(type = type, missing = TRUE))
+      db_sql_column(fields[[i]], type, nested = !is.null(nulls))
+    })
+  } else {
+    columns <- purrr::map(fields, db_sql_column, nested = !is.null(nulls))
+  }
+  types <- paste(db_quote_identifier_parts(names(columns)), purrr::map_chr(columns, "type"),
+                 sep = ":", collapse = ", ")
+  list(type = paste0("STRUCT<", types, ">"), fields = columns, nulls = nulls)
+}
+
+db_struct_field_types <- function(type) {
+  # Split only at top-level commas. Nested types, decimal precision and
+  # quoted field names can all contain commas.
+  body <- sub("^[^<]*<(.*)>.*$", "\\1", type)
+  tokens <- gregexpr("`(?:``|[^`])*`|'(?:''|[^'])*'|[<>(),]", body, perl = TRUE)
+  marks <- regmatches(body, tokens)[[1L]]
+  depth <- cumsum(marks %in% c("<", "(")) - cumsum(marks %in% c(">", ")"))
+  commas <- tokens[[1L]][marks == "," & depth == 0L]
+  fields <- trimws(substring(body, c(1L, commas + 1L), c(commas - 1L, nchar(body))))
+  pattern <- "^(`(?:``|[^`])+`|[^:[:space:]]+)\\s*:?\\s*(.+)$"
+  keys <- sub(pattern, "\\1", fields, perl = TRUE)
+  keys <- gsub("``", "`", sub("^`(.*)`$", "\\1", keys), fixed = TRUE)
+  types <- setNames(sub(pattern, "\\2", fields, perl = TRUE), keys)
+  if (!db_valid_struct_fields(types) || any(types == fields)) {
+    cli::cli_abort("Cannot match fields in {.val {type}}. Check the destination struct definition.")
+  }
+  types
+}
+
+#' Map R data types to Databricks SQL types
+#' @param dbObj A DatabricksConnection object
+#' @param obj A data frame or list of R columns. Multi-column matrices and
+#'   lists of vectors map to `ARRAY`. Data frame columns and named records
+#'   map to `STRUCT`. Lists of raw vectors map to `BINARY`. Plain lists of
+#'   scalar values keep their existing `STRING` mapping.
+#' @param ... Additional arguments (ignored)
+#' @returns Character vector of SQL type names
+#' @family DBI table writes
+#' @export
+setMethod("dbDataType", "DatabricksConnection", function(dbObj, obj, ...) {
+  purrr::map_chr(obj, \(x) db_sql_column(x)$type)
 })
 
 #' Prepare fields for CREATE TABLE
@@ -1235,8 +1350,22 @@ db_write_table <- function(
   }
 
   quoted_name <- db_table_identifier(conn, name)
+  staging_volume <- staging_volume %||% conn@staging_volume
   if (!overwrite) {
-    table_exists <- dbExistsTable(conn, name)
+    if (append && !nzchar(staging_volume) &&
+        purrr::some(value, \(x) is.list(x) || is.matrix(x))) {
+      # Reuse the existence lookup to align nested values with the destination.
+      info <- db_table_description(conn, name)
+      table_exists <- !is.null(info)
+      if (table_exists) {
+        if (!all(c("col_name", "data_type") %in% names(info))) {
+          cli::cli_abort("Cannot read the destination schema. Check the result of DESCRIBE TABLE.")
+        }
+        field.types <- setNames(as.character(info$data_type), as.character(info$col_name))
+      }
+    } else {
+      table_exists <- dbExistsTable(conn, name)
+    }
     if (table_exists && !append) {
       cli::cli_abort("Table {quoted_name} already exists. Use overwrite = TRUE or append = TRUE")
     }
@@ -1248,7 +1377,6 @@ db_write_table <- function(
     }
   }
 
-  staging_volume <- staging_volume %||% conn@staging_volume
   if (db_should_use_volume_method(value, staging_volume)) {
     db_write_table_volume(
       conn, quoted_name, value, staging_volume,
@@ -1268,8 +1396,13 @@ db_write_table <- function(
 #' Write a data frame to Databricks table
 #' @param conn A DatabricksConnection object
 #' @param name Table name (character, Id, or SQL)
-#' @param value Data frame to write. For inline SQL, split nested data frames
-#'   and matrices with multiple values per row into separate columns.
+#' @param value Data frame to write. Inline writes store multi-column
+#'   matrices and lists of vectors as `ARRAY`, and data frame columns and
+#'   named list records as `STRUCT`. Use `NULL` for a missing array and
+#'   a typed empty vector such as `integer()` for an empty array. Lists of
+#'   scalars remain strings and lists of raw vectors remain binary. For
+#'   all-singleton arrays, declare the column in `field.types` when creating
+#'   the table. Appends use the destination schema to order struct fields.
 #' @param overwrite If `TRUE`, replace the destination in one statement.
 #'   With explicit `field.types`, this first loads a managed staging table
 #'   in the same schema and replaces the target with a `DEEP CLONE`. This
@@ -1284,6 +1417,7 @@ db_write_table <- function(
 #'   Defaults to the connection's `show_progress` setting.
 #' @param ... Additional arguments.
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbWriteTable",
@@ -1309,6 +1443,7 @@ setMethod(
 #'   Defaults to the connection's `show_progress` setting.
 #' @param ... Additional arguments.
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbWriteTable",
@@ -1334,6 +1469,7 @@ setMethod(
 #'   Defaults to the connection's `show_progress` setting.
 #' @param ... Additional arguments.
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbWriteTable",
@@ -1358,17 +1494,23 @@ db_write_table_standard <- function(
     )
   }
 
-  source <- paste("VALUES", db_generate_typed_values_sql(value))
+  columns <- db_sql_columns(value, field.types)
+  source <- paste("VALUES", db_generate_typed_values_sql(value, columns))
+  types <- NULL
+  if (!append) {
+    types <- purrr::map_chr(columns, "type")
+    if (length(field.types)) types[names(field.types)] <- field.types
+  }
   if (overwrite && !length(field.types)) {
     # Cast each column once so all-NULL columns also keep their R types.
-    columns <- paste0(
-      "CAST(col", seq_along(value), " AS ", dbDataType(conn, value), ") AS ",
+    projections <- paste0(
+      "CAST(col", seq_along(value), " AS ", types, ") AS ",
       db_quote_identifier_parts(names(value)), collapse = ", "
     )
-    sql <- paste("CREATE OR REPLACE TABLE", quoted_name, "AS SELECT", columns, "FROM", source)
+    sql <- paste("CREATE OR REPLACE TABLE", quoted_name, "AS SELECT", projections, "FROM", source)
     db_execute_statement(conn, sql, "INLINE")
   } else {
-    db_insert_table_data(conn, quoted_name, value, field.types, source, append, overwrite)
+    db_insert_table_data(conn, quoted_name, value, types, source, append, overwrite)
   }
 
   if (show_progress) {
@@ -1438,39 +1580,67 @@ db_create_table_from_data <- function(
 }
 
 
+db_sql_columns <- function(data, field.types = NULL) {
+  if (is.null(field.types)) return(purrr::map(data, db_sql_column))
+  types <- field.types[match(tolower(names(data)), tolower(names(field.types)))]
+  purrr::map2(data, types, db_sql_column)
+}
+
 #' Generate type-aware VALUES SQL from data frame
 #' @keywords internal
-db_generate_typed_values_sql <- function(data) {
+db_generate_typed_values_sql <- function(data, columns = db_sql_columns(data)) {
   n <- nrow(data)
   if (!n) return("")
   if (!ncol(data)) cli::cli_abort("Inline writes require at least one column.")
-  if (purrr::some(data, \(x) is.data.frame(x) || length(x) != n)) {
-    cli::cli_abort(c(
-      "Inline writes require one value per row in each column.",
-      "i" = "Split matrix and nested data frame columns into separate columns."
-    ))
+  if (purrr::some(data, \(x) NROW(x) != n)) {
+    cli::cli_abort("Ensure every column has the same number of rows as the data frame.")
   }
-  binary <- purrr::map_lgl(data, db_is_binary_column)
 
-  # Bound intermediate vectors on wide inputs. All batches still form one
-  # SQL statement so partial batches cannot be committed independently.
+  # All batches still form one SQL statement so rows commit together.
   batch_size <- min(4096L, max(1L, 32768L %/% ncol(data)))
   batches <- purrr::map_chr(seq.int(1L, n, by = batch_size), function(first) {
-    batch <- data
-    if (n > batch_size) {
-      rows <- seq.int(first, min(first + batch_size - 1L, n))
-      batch <- purrr::map(data, \(x) x[rows])
-    }
-    columns <- purrr::map2(batch, binary, db_format_sql_column)
-
-    # Interleave separators and columns to avoid a second copy of each row.
-    parts <- rep(list(", "), 2L * length(columns) + 1L)
-    parts[2L * seq_along(columns)] <- columns
-    parts[[1L]] <- "("
-    parts[[length(parts)]] <- ")"
-    do.call(paste0, c(parts, list(collapse = ", ")))
+    last <- min(first + batch_size - 1L, n)
+    values <- purrr::map(columns, db_sql_column_rows, first = first, last = last)
+    db_join_sql_columns(values, "(", collapse = ", ")
   })
   paste(batches, collapse = ", ")
+}
+
+db_sql_column_rows <- function(column, first, last) {
+  if (isTRUE(column$missing)) return(rep.int("NULL", last - first + 1L))
+  if (!is.null(column$fields)) {
+    fields <- purrr::imap(column$fields, function(field, name) {
+      paste0(db_escape_string_literal(name), ", ", db_sql_column_rows(field, first, last))
+    })
+    out <- db_join_sql_columns(fields, "named_struct(")
+  } else if (!is.null(column$elements)) {
+    # Format the contiguous range of elements once, then group them by row.
+    offsets <- column$offsets[first:(last + 1L)]
+    start <- offsets[[1L]]
+    end <- offsets[[length(offsets)]]
+    if (end > start) {
+      values <- db_sql_column_rows(column$elements, start + 1L, end)
+    }
+    out <- purrr::map2_chr(offsets[-length(offsets)] - start, diff(offsets), function(i, n) {
+      if (!n) return("array()")
+      paste0("array(", paste(values[i + seq_len(n)], collapse = ", "), ")")
+    })
+  } else {
+    x <- column$values
+    if (first > 1L || last < length(x)) x <- x[first:last]
+    return(db_format_sql_column(x, column$type == "BINARY"))
+  }
+  if (!is.null(column$nulls)) out[column$nulls[first:last]] <- "NULL"
+  out
+}
+
+db_join_sql_columns <- function(columns, prefix, collapse = NULL) {
+  # Interleave separators and columns to avoid a second copy of each row.
+  parts <- rep(list(", "), 2L * length(columns) + 1L)
+  parts[2L * seq_along(columns)] <- columns
+  parts[[1L]] <- prefix
+  parts[[length(parts)]] <- ")"
+  do.call(paste0, c(parts, list(collapse = collapse)))
 }
 
 db_format_sql_column <- function(x, is_binary) {
@@ -1478,9 +1648,6 @@ db_format_sql_column <- function(x, is_binary) {
     return(purrr::map_chr(x, function(value) {
       if (is.null(value) || (length(value) == 1L && is.na(value))) return("NULL")
       if (is_binary) return(db_binary_literal(value))
-      if (length(value) != 1L) {
-        cli::cli_abort("Use a staging volume to write nested values.")
-      }
       db_escape_string_literal(as.character(value))
     }))
   }
@@ -1711,6 +1878,7 @@ db_append_table <- function(conn, name, value, ..., row.names = FALSE) {
 #' @param ... Additional arguments
 #' @param row.names If `TRUE`, preserve row names as a column
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbAppendTable",
@@ -1725,6 +1893,7 @@ setMethod(
 #' @param ... Additional arguments
 #' @param row.names If `TRUE`, preserve row names as a column
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbAppendTable",

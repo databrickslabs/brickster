@@ -482,7 +482,7 @@ test_that("dbWriteTable routes to standard path when volume staging is not prefe
 test_that("an inline serialization error leaves an existing table untouched", {
   con <- make_dbi_test_con(show_progress = FALSE)
   local_mocked_bindings(
-    db_generate_typed_values_sql = function(data) stop("cannot serialize these values"),
+    db_generate_typed_values_sql = function(data, ...) stop("cannot serialize these values"),
     db_sql_exec_and_wait = function(...) stop("unexpected SQL execution"),
     .package = "brickster"
   )
@@ -492,18 +492,147 @@ test_that("an inline serialization error leaves an existing table untouched", {
   )
 })
 
-test_that("inline writes cannot recycle ordinary columns against a nested column", {
+test_that("inline writes keep one array or struct per input row", {
   con <- make_dbi_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
   local_mocked_bindings(
-    db_sql_exec_and_wait = function(...) stop("unexpected SQL execution"),
+    db_execute_statement = function(conn, statement, ...) state$sql <- statement,
     .package = "brickster"
   )
+
   value <- data.frame(id = 1:2, coords = I(matrix(101:104, nrow = 2L)))
-  expect_error(dbWriteTable(con, "target", value, overwrite = TRUE), "one value per row")
-  value$coords <- data.frame(x = 1:2, y = 3:4)
-  expect_error(dbWriteTable(con, "target", value, overwrite = TRUE), "one value per row")
-  value$coords <- I(matrix(101:102, ncol = 1L))
-  expect_identical(db_generate_typed_values_sql(value), "(1, 101), (2, 102)")
+  value$meta <- data.frame(active = c(TRUE, NA), label = c("O'Neil", "a\\b"))
+  expect_true(dbWriteTable(con, "target", value, overwrite = TRUE))
+  expect_identical(state$sql, paste0(
+    "CREATE OR REPLACE TABLE `target` AS SELECT CAST(col1 AS INT) AS `id`, ",
+    "CAST(col2 AS ARRAY<INT>) AS `coords`, ",
+    "CAST(col3 AS STRUCT<`active`:BOOLEAN, `label`:STRING>) AS `meta` FROM VALUES ",
+    "(1, array(101, 103), named_struct('active', TRUE, 'label', 'O\\'Neil')), ",
+    "(2, array(102, 104), named_struct('active', NULL, 'label', 'a\\\\b'))"
+  ))
+
+  single <- data.frame(id = 1:2, coords = I(matrix(101:102, ncol = 1L)))
+  expect_identical(db_generate_typed_values_sql(single), "(1, 101), (2, 102)")
+})
+
+test_that("inline array shapes and NULLs are stable across batches", {
+  value <- data.frame(id = seq_len(4100L))
+  value$items <- rep(list(NULL), nrow(value))
+  value$items[[1L]] <- 42L
+  value$items[[4096L]] <- integer()
+  value$items[[4097L]] <- c(1L, NA_integer_, 3L)
+  value$items[[4098L]] <- 4L
+  expected <- rep("NULL", nrow(value))
+  expected[c(1, 4096:4098)] <- c("array(42)", "array()", "array(1, NULL, 3)", "array(4)")
+  expect_identical(
+    db_generate_typed_values_sql(value),
+    paste0("(", value$id, ", ", expected, ")", collapse = ", ")
+  )
+})
+
+test_that("inline scalar lists remain strings and explicit arrays can have one element", {
+  value <- data.frame(id = 1:3)
+  value$items <- list(1L, NULL, NA_integer_)
+  expect_identical(db_generate_typed_values_sql(value), "(1, '1'), (2, NULL), (3, NULL)")
+  expect_identical(
+    db_generate_typed_values_sql(value, db_sql_columns(value, c(items = "array<int>"))),
+    "(1, array(1)), (2, NULL), (3, array(NULL))"
+  )
+})
+
+test_that("single-field records can still be written to existing string columns", {
+  value <- data.frame(id = 1:2)
+  value$detail <- list(list(code = "old"), NULL)
+  columns <- db_sql_columns(value, c(detail = "STRING"))
+  expect_identical(db_generate_typed_values_sql(value, columns), "(1, 'old'), (2, NULL)")
+})
+
+test_that("nested records align fields by name and preserve NULL records", {
+  value <- data.frame(id = 1:4)
+  value$meta <- list(
+    list(x = 1L, tags = c("a", "b")), list(tags = "c", x = 2L),
+    NULL, list(x = 3L)
+  )
+  expect_identical(dbDataType(make_dbi_test_con(), value), c(
+    id = "INT", meta = "STRUCT<`x`:INT, `tags`:ARRAY<STRING>>"
+  ))
+  expect_identical(db_generate_typed_values_sql(value), paste0(
+    "(1, named_struct('x', 1, 'tags', array('a', 'b'))), ",
+    "(2, named_struct('x', 2, 'tags', array('c'))), (3, NULL), ",
+    "(4, named_struct('x', 3, 'tags', NULL))"
+  ))
+})
+
+test_that("lists of data frames and nested arrays preserve row boundaries", {
+  value <- data.frame(id = 1:3)
+  value$rows <- list(data.frame(x = 1:2), data.frame(x = integer()), NULL)
+  value$grid <- list(list(1:2, 3:4), list(integer()), NULL)
+  expect_identical(dbDataType(make_dbi_test_con(), value), c(
+    id = "INT", rows = "ARRAY<STRUCT<`x`:INT>>", grid = "ARRAY<ARRAY<INT>>"
+  ))
+  expect_identical(db_generate_typed_values_sql(value), paste0(
+    "(1, array(named_struct('x', 1), named_struct('x', 2)), array(array(1, 2), array(3, 4))), ",
+    "(2, array(), array(array())), (3, NULL, NULL)"
+  ))
+})
+
+test_that("appends reuse DESCRIBE and align nested fields with the destination", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$sql <- character()
+  local_mocked_bindings(
+    dbGetQuery = function(conn, statement, ...) {
+      state$sql <- c(state$sql, statement)
+      data.frame(
+        col_name = c("items", "tags", "id"),
+        data_type = c("array<struct<a:int,b:int>>", "array<string>", "int")
+      )
+    },
+    db_sql_exec_and_wait = function(statement, ...) {
+      state$sql <- c(state$sql, statement)
+      list(status = list(state = "SUCCEEDED"))
+    },
+    .package = "brickster"
+  )
+
+  value <- data.frame(id = 1L)
+  value$tags <- list("only")
+  value$items <- list(data.frame(b = c(4L, 5L), a = c(2L, 3L)))
+  expect_true(dbAppendTable(con, "target", value))
+  expect_identical(state$sql, c(
+    "DESCRIBE TABLE `target`",
+    paste0("INSERT INTO `target` (`id`, `tags`, `items`) VALUES (1, array('only'), ",
+           "array(named_struct('a', 2, 'b', 4), named_struct('a', 3, 'b', 5)))")
+  ))
+})
+
+test_that("declared structs respect escaped names, nested types and omitted fields", {
+  value <- data.frame(id = 1L)
+  value$record <- list(list(z = list(b = 2L, a = 1L), "key,with`tick" = 3.5))
+  types <- c(record = paste0(
+    "STRUCT<`key,with``tick`:DECIMAL(12,2), missing STRING, z:STRUCT<a INT, b INT>>"
+  ))
+  expect_identical(db_generate_typed_values_sql(value, db_sql_columns(value, types)), paste0(
+    "(1, named_struct('key,with`tick', 3.5, 'missing', NULL, ",
+    "'z', named_struct('a', 1, 'b', 2)))"
+  ))
+  expect_error(
+    db_sql_columns(value, c(record = "STRUCT<unrelated INT>")),
+    "no field named"
+  )
+})
+
+test_that("incompatible nested shapes fail before changing a table", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  local_mocked_bindings(
+    db_execute_statement = function(...) stop("Unexpected replacement"),
+    .package = "brickster"
+  )
+  value <- data.frame(id = 1:2)
+  value$details <- list(list(a = 1L), 1:2)
+  expect_error(dbWriteTable(con, "target", value, overwrite = TRUE), "named lists")
+  value$details <- list(1:2, c("a", "b"))
+  expect_error(dbWriteTable(con, "target", value, overwrite = TRUE), "compatible types")
 })
 
 test_that("dbWriteTable standard path supports binary columns", {
@@ -664,7 +793,9 @@ test_that("dbAppendTable standard path supports binary columns", {
   state$sql <- NULL
 
   local_mocked_bindings(
-    dbExistsTable = function(...) TRUE,
+    dbGetQuery = function(...) {
+      data.frame(col_name = c("id", "payload"), data_type = c("int", "binary"))
+    },
     db_should_use_volume_method = function(...) FALSE,
     db_sql_exec_and_wait = function(statement, ...) {
       state$sql <- statement
