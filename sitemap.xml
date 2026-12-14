@@ -56,6 +56,7 @@
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbGetStatement-DatabricksResult-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbHasCompleted-DatabricksResult-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbIsValid-DatabricksConnection-method.html</loc></url>
+<url><loc>https://databrickslabs.github.io/brickster/reference/dbIsValid-DatabricksResult-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-AsIs-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-character-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbListTables-DatabricksConnection-method.html</loc></url>
@@ -192,10 +193,9 @@
 <url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_exec_query.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_exec_result.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.html</loc></url>
+<url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_fetch_external.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_fetch_inline.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_fetch_results.html</loc></url>
-<url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_fetch_results_fast.html</loc></url>
-<url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_fetch_results_parallel.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_global_warehouse_get.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_process_inline.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/db_sql_query.html</loc></url>

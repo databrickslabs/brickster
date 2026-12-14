@@ -121,9 +121,46 @@ Execute SQL directly and return results as data frames:
 trips <- dbGetQuery(con, "SELECT * FROM samples.nyctaxi.trips LIMIT 10")
 ```
 
-Tables can be references either via
+Use `dbGetQuery(con, sql, n = 100)` for just the first 100 rows. To work
+through a larger result in batches, send the query once and fetch
+successive pages. Each call to
+[`dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html) waits for
+the query if necessary and resumes at the next unread row. Databricks
+sends whole chunks, so even a small fetch can download a large chunk.
+Subsequent calls reuse its unread rows. If the server omits chunk
+offsets, brickster downloads one chunk at a time for partial fetches.
+Fetching all remaining rows still allows parallel downloads.
+
+``` r
+
+process_trips <- function(con, process_batch) {
+  res <- dbSendQuery(con, "SELECT * FROM samples.nyctaxi.trips LIMIT 25000")
+  on.exit(dbClearResult(res))
+
+  while (!dbHasCompleted(res)) {
+    batch <- dbFetch(res, n = 10000)
+    process_batch(batch)
+  }
+  dbGetRowCount(res)
+}
+process_trips(con, function(batch) print(nrow(batch)))
+```
+
+Use `dbFetch(res, n = 0)` to inspect the columns without consuming rows.
+For `dbGetQuery(con, sql, n = 0)`, brickster requests at most one row
+from the warehouse and returns just the schema.
+[`dbHasCompleted()`](https://dbi.r-dbi.org/reference/dbHasCompleted.html)
+becomes `TRUE` once all rows have been fetched. Use
+[`db_sql_exec_status()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.md)
+with the statement ID to check execution separately.
+
+`INLINE` results use character columns. This preserves the exact text of
+large integers and decimals, with `NA_character_` for SQL nulls. The
+default `EXTERNAL_LINKS` mode uses Arrow data types.
+
+You can refer to tables with
 [`Id()`](https://dbi.r-dbi.org/reference/Id.html),
-[`I()`](https://rdrr.io/r/base/AsIs.html), or using the name as-is:
+[`I()`](https://rdrr.io/r/base/AsIs.html), or a character string.
 
 ``` r
 

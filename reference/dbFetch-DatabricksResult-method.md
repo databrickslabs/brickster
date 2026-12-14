@@ -17,7 +17,8 @@ dbFetch(res, n = -1, show_progress = res@connection@show_progress, ...)
 
 - n:
 
-  Maximum number of rows to fetch (-1 for all rows)
+  Maximum number of rows to fetch. Use `-1`, `Inf` or `NA` for all
+  remaining rows.
 
 - show_progress:
 
@@ -30,9 +31,27 @@ dbFetch(res, n = -1, show_progress = res@connection@show_progress, ...)
 
 ## Value
 
-A data.frame with query results
+A data frame with up to `n` rows. `INLINE` columns contain text with
+`NA_character_` for SQL nulls.
 
 ## Details
 
-INLINE results are fetched across chunks until `n` rows are available,
-or all result chunks have been fetched when `n = -1`.
+Each fetch resumes at the first unread row. Fetching zero rows returns
+the schema without advancing the result. After the final row, further
+fetches return an empty data frame with the same columns.
+
+## See also
+
+Other DBI Methods:
+[`dbClearResult,DatabricksResult-method`](https://databrickslabs.github.io/brickster/reference/dbClearResult-DatabricksResult-method.md),
+[`dbColumnInfo,DatabricksResult-method`](https://databrickslabs.github.io/brickster/reference/dbColumnInfo-DatabricksResult-method.md),
+[`dbConnect,DatabricksDriver-method`](https://databrickslabs.github.io/brickster/reference/dbConnect-DatabricksDriver-method.md),
+[`dbExecute,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbExecute-DatabricksConnection-character-method.md),
+[`dbGetQuery,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbGetQuery-DatabricksConnection-character-method.md),
+[`dbGetRowCount,DatabricksResult-method`](https://databrickslabs.github.io/brickster/reference/dbGetRowCount-DatabricksResult-method.md),
+[`dbGetRowsAffected,DatabricksResult-method`](https://databrickslabs.github.io/brickster/reference/dbGetRowsAffected-DatabricksResult-method.md),
+[`dbGetStatement,DatabricksResult-method`](https://databrickslabs.github.io/brickster/reference/dbGetStatement-DatabricksResult-method.md),
+[`dbHasCompleted,DatabricksResult-method`](https://databrickslabs.github.io/brickster/reference/dbHasCompleted-DatabricksResult-method.md),
+[`dbIsValid,DatabricksResult-method`](https://databrickslabs.github.io/brickster/reference/dbIsValid-DatabricksResult-method.md),
+[`dbSendQuery,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbSendQuery-DatabricksConnection-character-method.md),
+[`dbSendStatement,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbSendStatement-DatabricksConnection-character-method.md)

@@ -1,19 +1,11 @@
-# Fetch Inline SQL Query Results
+# Read one INLINE result chunk
 
-Reuses the initial chunk and fetches subsequent chunks in order,
-stopping once the requested row limit is satisfied. Converts the
-combined rows once to preserve consistent column types across chunks.
+Read one INLINE result chunk
 
 ## Usage
 
 ``` r
-db_sql_fetch_inline(
-  resp,
-  row_limit = NULL,
-  fetch_timeout = 300,
-  host = db_host(),
-  token = db_token()
-)
+db_sql_fetch_inline(resp, index, fetch_timeout, host, token)
 ```
 
 ## Arguments
@@ -22,10 +14,9 @@ db_sql_fetch_inline(
 
   Query status response from SQL execution
 
-- row_limit:
+- index:
 
-  Maximum number of rows to return. Fetching stops once enough rows are
-  available; any excess rows in the last fetched chunk are discarded.
+  Zero-based chunk index.
 
 - fetch_timeout:
 
@@ -41,4 +32,4 @@ db_sql_fetch_inline(
 
 ## Value
 
-A tibble containing all requested INLINE result rows.
+A list of rows containing text or SQL nulls.

@@ -63,7 +63,8 @@ Handles empty results, INLINE JSON arrays, and EXTERNAL_LINKS Arrow streams.</p>
 <span>  row_limit <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  host <span class="op">=</span> <span class="fu"><a href="db_host.html">db_host</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  show_progress <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  show_progress <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  cursor <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -88,8 +89,7 @@ Handles empty results, INLINE JSON arrays, and EXTERNAL_LINKS Arrow streams.</p>
 
 
 <dt id="arg-row-limit">row_limit<a class="anchor" aria-label="anchor" href="#arg-row-limit"></a></dt>
-<dd><p>Integer, limit number of rows returned. INLINE fetching stops
-once enough rows are available; EXTERNAL_LINKS results are limited after fetch.</p></dd>
+<dd><p>Maximum number of rows to return.</p></dd>
 
 
 <dt id="arg-host">host<a class="anchor" aria-label="anchor" href="#arg-host"></a></dt>
@@ -102,6 +102,10 @@ once enough rows are available; EXTERNAL_LINKS results are limited after fetch.<
 
 <dt id="arg-show-progress">show_progress<a class="anchor" aria-label="anchor" href="#arg-show-progress"></a></dt>
 <dd><p>If <code>TRUE</code>, show progress updates during result fetching (default: <code>TRUE</code>)</p></dd>
+
+
+<dt id="arg-cursor">cursor<a class="anchor" aria-label="anchor" href="#arg-cursor"></a></dt>
+<dd><p>Optional per-result DBI environment holding unread rows.</p></dd>
 
 </dl></div>
     <div class="section level2">

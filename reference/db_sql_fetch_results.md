@@ -15,7 +15,8 @@ db_sql_fetch_results(
   row_limit = NULL,
   host = db_host(),
   token = db_token(),
-  show_progress = TRUE
+  show_progress = TRUE,
+  cursor = NULL
 )
 ```
 
@@ -39,9 +40,7 @@ db_sql_fetch_results(
 
 - row_limit:
 
-  Integer, limit number of rows returned. INLINE fetching stops once
-  enough rows are available; EXTERNAL_LINKS results are limited after
-  fetch.
+  Maximum number of rows to return.
 
 - host:
 
@@ -55,6 +54,10 @@ db_sql_fetch_results(
 
   If `TRUE`, show progress updates during result fetching (default:
   `TRUE`)
+
+- cursor:
+
+  Optional per-result DBI environment holding unread rows.
 
 ## Value
 

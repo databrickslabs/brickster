@@ -6,22 +6,18 @@ completed query. Used for metadata queries and small result sets.
 ## Usage
 
 ``` r
-db_sql_process_inline(result_data, manifest, row_limit = NULL)
+db_sql_process_inline(rows, manifest)
 ```
 
 ## Arguments
 
-- result_data:
+- rows:
 
-  Result data from inline query response
+  Rows from the inline query response
 
 - manifest:
 
   Query result manifest containing schema information
-
-- row_limit:
-
-  Integer, limit number of rows returned
 
 ## Value
 

@@ -55,23 +55,19 @@ Used for metadata queries and small result sets.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">db_sql_process_inline</span><span class="op">(</span><span class="va">result_data</span>, <span class="va">manifest</span>, row_limit <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">db_sql_process_inline</span><span class="op">(</span><span class="va">rows</span>, <span class="va">manifest</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
     <h2 id="arguments">Arguments<a class="anchor" aria-label="anchor" href="#arguments"></a></h2>
 
 
-<dl><dt id="arg-result-data">result_data<a class="anchor" aria-label="anchor" href="#arg-result-data"></a></dt>
-<dd><p>Result data from inline query response</p></dd>
+<dl><dt id="arg-rows">rows<a class="anchor" aria-label="anchor" href="#arg-rows"></a></dt>
+<dd><p>Rows from the inline query response</p></dd>
 
 
 <dt id="arg-manifest">manifest<a class="anchor" aria-label="anchor" href="#arg-manifest"></a></dt>
 <dd><p>Query result manifest containing schema information</p></dd>
-
-
-<dt id="arg-row-limit">row_limit<a class="anchor" aria-label="anchor" href="#arg-row-limit"></a></dt>
-<dd><p>Integer, limit number of rows returned</p></dd>
 
 </dl></div>
     <div class="section level2">

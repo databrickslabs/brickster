@@ -59,7 +59,9 @@
 <span>  disposition <span class="op">=</span> <span class="va">conn</span><span class="op">@</span><span class="va">disposition</span>,</span>
 <span>  show_progress <span class="op">=</span> <span class="va">conn</span><span class="op">@</span><span class="va">show_progress</span>,</span>
 <span>  <span class="va">...</span>,</span>
-<span>  query_tags <span class="op">=</span> <span class="va">conn</span><span class="op">@</span><span class="va">query_tags</span></span>
+<span>  query_tags <span class="op">=</span> <span class="va">conn</span><span class="op">@</span><span class="va">query_tags</span>,</span>
+<span>  n <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>,</span>
+<span>  row_limit <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -95,16 +97,38 @@ Defaults to the connection's <code>show_progress</code> setting.</p></dd>
 supplied list replaces all connection tags for this statement only;
 <code>NULL</code> or <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code> omits tags for this statement.</p></dd>
 
+
+<dt id="arg-n">n<a class="anchor" aria-label="anchor" href="#arg-n"></a></dt>
+<dd><p>Maximum number of rows to return. Use <code>0</code> for the schema, or
+<code>-1</code> or <code>Inf</code> for all rows. If <code>row_limit</code> is also set, the smaller limit applies.</p></dd>
+
+
+<dt id="arg-row-limit">row_limit<a class="anchor" aria-label="anchor" href="#arg-row-limit"></a></dt>
+<dd><p>Integer, applies the given row limit to the statement's
+result set, but unlike the <code>LIMIT</code> clause in SQL, it also sets the
+<code>truncated</code> field in the response to indicate whether the result was trimmed
+due to the limit or not.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A data.frame with query results</p>
+    <p>A data frame with up to <code>n</code> rows. <code>INLINE</code> results contain character
+columns with <code>NA_character_</code> for SQL nulls. Use <code>EXTERNAL_LINKS</code> to
+retrieve typed columns.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p>Other DBI Methods:
+<code><a href="dbClearResult-DatabricksResult-method.html">dbClearResult,DatabricksResult-method</a></code>,
+<code><a href="dbColumnInfo-DatabricksResult-method.html">dbColumnInfo,DatabricksResult-method</a></code>,
 <code><a href="dbConnect-DatabricksDriver-method.html">dbConnect,DatabricksDriver-method</a></code>,
 <code><a href="dbExecute-DatabricksConnection-character-method.html">dbExecute,DatabricksConnection,character-method</a></code>,
+<code><a href="dbFetch-DatabricksResult-method.html">dbFetch,DatabricksResult-method</a></code>,
+<code><a href="dbGetRowCount-DatabricksResult-method.html">dbGetRowCount,DatabricksResult-method</a></code>,
+<code><a href="dbGetRowsAffected-DatabricksResult-method.html">dbGetRowsAffected,DatabricksResult-method</a></code>,
+<code><a href="dbGetStatement-DatabricksResult-method.html">dbGetStatement,DatabricksResult-method</a></code>,
+<code><a href="dbHasCompleted-DatabricksResult-method.html">dbHasCompleted,DatabricksResult-method</a></code>,
+<code><a href="dbIsValid-DatabricksResult-method.html">dbIsValid,DatabricksResult-method</a></code>,
 <code><a href="dbSendQuery-DatabricksConnection-character-method.html">dbSendQuery,DatabricksConnection,character-method</a></code>,
 <code><a href="dbSendStatement-DatabricksConnection-character-method.html">dbSendStatement,DatabricksConnection,character-method</a></code></p></div>
     </div>

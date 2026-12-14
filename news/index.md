@@ -2,6 +2,28 @@
 
 ## brickster (development version)
 
+- Repeated [`dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html)
+  calls resume at the next unread row.
+  [`dbGetRowCount()`](https://dbi.r-dbi.org/reference/dbGetRowCount.html)
+  tracks fetched rows and
+  [`dbClearResult()`](https://dbi.r-dbi.org/reference/dbClearResult.html)
+  releases buffered data.
+- [`dbHasCompleted()`](https://dbi.r-dbi.org/reference/dbHasCompleted.html)
+  reports when all rows have been read. Use
+  [`db_sql_exec_status()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.md)
+  to check warehouse execution separately.
+- `dbGetQuery(n = ...)` and dbplyr collection limit the rows requested
+  from the warehouse.
+  [`dbColumnInfo()`](https://dbi.r-dbi.org/reference/dbColumnInfo.html)
+  returns metadata without consuming rows.
+- Partial [`dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html)
+  calls reuse unread rows and avoid downloading later Arrow chunks.
+- [`dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html) refreshes
+  an expired first download link after a metadata lookup.
+- `INLINE` results use character columns even for empty pages, with
+  `NA_character_` for SQL nulls. Use `EXTERNAL_LINKS` for typed columns.
+- Empty Arrow results now combine with pages containing nested columns,
+  binary data and timestamps without a time zone.
 - [`dbSendStatement()`](https://dbi.r-dbi.org/reference/dbSendStatement.html)
   waits for completion and reports SQL errors before returning. Use
   [`dbSendQuery()`](https://dbi.r-dbi.org/reference/dbSendQuery.html)

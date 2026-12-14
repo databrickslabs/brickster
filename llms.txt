@@ -622,14 +622,12 @@ account/workspace administration.
   : Get SQL Query Results
 - [`db_sql_exec_status()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.md)
   : Get SQL Query Status
+- [`db_sql_fetch_external()`](https://databrickslabs.github.io/brickster/reference/db_sql_fetch_external.md)
+  : Download External SQL Result Chunks
 - [`db_sql_fetch_inline()`](https://databrickslabs.github.io/brickster/reference/db_sql_fetch_inline.md)
-  : Fetch Inline SQL Query Results
+  : Read one INLINE result chunk
 - [`db_sql_fetch_results()`](https://databrickslabs.github.io/brickster/reference/db_sql_fetch_results.md)
   : Fetch SQL Query Results from Completed Query
-- [`db_sql_fetch_results_fast()`](https://databrickslabs.github.io/brickster/reference/db_sql_fetch_results_fast.md)
-  : Fetch SQL Query Results (Fast Path)
-- [`db_sql_fetch_results_parallel()`](https://databrickslabs.github.io/brickster/reference/db_sql_fetch_results_parallel.md)
-  : Fetch SQL Query Results (Parallel Path)
 - [`db_sql_global_warehouse_get()`](https://databrickslabs.github.io/brickster/reference/db_sql_global_warehouse_get.md)
   : Get Global Warehouse Config
 - [`db_sql_process_inline()`](https://databrickslabs.github.io/brickster/reference/db_sql_process_inline.md)
@@ -766,11 +764,13 @@ Standard DBI interface for Databricks SQL warehouses
 - [`dbGetRowCount(`*`<DatabricksResult>`*`)`](https://databrickslabs.github.io/brickster/reference/dbGetRowCount-DatabricksResult-method.md)
   : Get number of rows fetched
 - [`dbGetRowsAffected(`*`<DatabricksResult>`*`)`](https://databrickslabs.github.io/brickster/reference/dbGetRowsAffected-DatabricksResult-method.md)
-  : Get number of rows affected (not applicable for SELECT)
+  : Get number of rows affected
 - [`dbGetStatement(`*`<DatabricksResult>`*`)`](https://databrickslabs.github.io/brickster/reference/dbGetStatement-DatabricksResult-method.md)
   : Get SQL statement from result
 - [`dbHasCompleted(`*`<DatabricksResult>`*`)`](https://databrickslabs.github.io/brickster/reference/dbHasCompleted-DatabricksResult-method.md)
-  : Check if query has completed
+  : Check if a result has unread rows
+- [`dbIsValid(`*`<DatabricksResult>`*`)`](https://databrickslabs.github.io/brickster/reference/dbIsValid-DatabricksResult-method.md)
+  : Check if a result is valid
 - [`show(`*`<DatabricksResult>`*`)`](https://databrickslabs.github.io/brickster/reference/show-DatabricksResult-method.md)
   : Show method for DatabricksResult
 

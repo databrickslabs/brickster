@@ -47,7 +47,18 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
-<ul><li>
+<ul><li>Repeated <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch()</a></code> calls resume at the next unread row. <code><a href="https://dbi.r-dbi.org/reference/dbGetRowCount.html" class="external-link">dbGetRowCount()</a></code> tracks fetched rows and <code><a href="https://dbi.r-dbi.org/reference/dbClearResult.html" class="external-link">dbClearResult()</a></code> releases buffered data.</li>
+<li>
+<code><a href="https://dbi.r-dbi.org/reference/dbHasCompleted.html" class="external-link">dbHasCompleted()</a></code> reports when all rows have been read. Use <code><a href="../reference/db_sql_exec_status.html">db_sql_exec_status()</a></code> to check warehouse execution separately.</li>
+<li>
+<code>dbGetQuery(n = ...)</code> and dbplyr collection limit the rows requested from the warehouse. <code><a href="https://dbi.r-dbi.org/reference/dbColumnInfo.html" class="external-link">dbColumnInfo()</a></code> returns metadata without consuming rows.</li>
+<li>Partial <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch()</a></code> calls reuse unread rows and avoid downloading later Arrow chunks.</li>
+<li>
+<code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch()</a></code> refreshes an expired first download link after a metadata lookup.</li>
+<li>
+<code>INLINE</code> results use character columns even for empty pages, with <code>NA_character_</code> for SQL nulls. Use <code>EXTERNAL_LINKS</code> for typed columns.</li>
+<li>Empty Arrow results now combine with pages containing nested columns, binary data and timestamps without a time zone.</li>
+<li>
 <code><a href="https://dbi.r-dbi.org/reference/dbSendStatement.html" class="external-link">dbSendStatement()</a></code> waits for completion and reports SQL errors before returning. Use <code><a href="https://dbi.r-dbi.org/reference/dbSendQuery.html" class="external-link">dbSendQuery()</a></code> for asynchronous queries.</li>
 <li>
 <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch()</a></code> reports failed or cancelled queries before downloading results. Pending queries poll after 100 ms and back off to one second.</li>
