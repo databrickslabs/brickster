@@ -160,7 +160,11 @@ db_libs_install(
 )
 ```
 
-For convenience the `wait_for_lib_installs()` function will block until all the libraries for the specified cluster have finished installing.
+`wait_for_lib_installs()` waits for pending, resolving and installing libraries.
+Like `get_and_start_cluster()` and `get_and_start_warehouse()`, it stops polling
+after 20 minutes by default. Set `poll_timeout` in seconds to change this
+limit, or use `poll_timeout = Inf` to wait indefinitely. A timeout stops local
+polling and leaves the remote operation running.
 
 ```{r, results='hide'}
 wait_for_lib_installs(cluster_id = new_cluster$cluster_id)

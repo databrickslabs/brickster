@@ -9,31 +9,42 @@ wait_for_lib_installs(
   polling_interval = 5,
   allow_failures = FALSE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = 1200
 )
 }
 \arguments{
 \item{cluster_id}{Unique identifier of a Databricks cluster.}
 
-\item{polling_interval}{Number of seconds to wait between status checks}
+\item{polling_interval}{Non-negative number of seconds between status checks.}
 
-\item{allow_failures}{If \code{FALSE} (default) will error if any libraries status
-is \code{FAILED}. When \code{TRUE} any \code{FAILED} installs will be presented as a
-warning.}
+\item{allow_failures}{If \code{TRUE}, wait for remaining installations and warn
+about failures. By default, a failed installation raises an error immediately.}
 
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
 \item{token}{Databricks workspace token, defaults to calling \code{\link[=db_token]{db_token()}}.}
+
+\item{poll_timeout}{Maximum number of seconds to spend polling. Defaults to
+1,200 seconds (20 minutes). Use \code{Inf} to wait indefinitely. The timeout
+does not interrupt an HTTP request in progress or cancel remote work.}
+}
+\value{
+\code{NULL} when no installations are in progress.
 }
 \description{
 Wait for Libraries to Install on Databricks Cluster
 }
 \details{
-Library installs on Databricks clusters are asynchronous, this function
-allows you to repeatedly check installation status of each library.
-
-Can be used to block any scripts until required dependencies are installed.
+Waits while any library is pending, resolving or installing.
 }
 \seealso{
 \code{\link[=db_libs_cluster_status]{db_libs_cluster_status()}}
+
+Other Libraries API:
+\code{\link{db_libs_all_cluster_statuses}()},
+\code{\link{db_libs_cluster_status}()},
+\code{\link{db_libs_install}()},
+\code{\link{db_libs_uninstall}()}
 }
+\concept{Libraries API}

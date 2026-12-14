@@ -938,82 +938,67 @@ db_cluster_events <- function(
 
 #' Get and Start Cluster
 #'
-#' @param polling_interval Number of seconds to wait between status checks
+#' @param polling_interval Non-negative number of seconds between status checks.
+#' @param poll_timeout Maximum number of seconds to spend polling. Defaults to
+#'   1,200 seconds (20 minutes). Use `Inf` to wait indefinitely. The timeout
+#'   does not interrupt an HTTP request in progress or cancel remote work.
 #' @inheritParams auth_params
 #' @inheritParams db_cluster_edit
-#' @param silent Boolean (default: `FALSE`), will emit cluster state progress
-#' if `TRUE`.
+#' @param silent If `TRUE`, suppress cluster startup progress.
 #'
-#' @details Get information regarding a Databricks cluster. If the cluster is
-#' inactive it will be started and wait until the cluster is active.
+#' @details Starts a terminated cluster and waits for it to become active.
 #'
 #' @seealso [db_cluster_get()] and [db_cluster_start()].
 #'
 #' @family Clusters API
 #' @family Cluster Helpers
 #'
-#' @returns `db_cluster_get()`
+#' @returns The last [db_cluster_get()] response. Check `state` for `RUNNING`,
+#'   `TERMINATING` or `TERMINATED`.
 #' @export
 get_and_start_cluster <- function(
   cluster_id,
   polling_interval = 5,
   host = db_host(),
   token = db_token(),
-  silent = FALSE
+  silent = FALSE,
+  poll_timeout = 1200
 ) {
-  # get cluster status
-  cluster_status <- db_cluster_get(
-    cluster_id = cluster_id,
-    host = host,
-    token = token
-  )
-
-  if (!silent) {
-    msg <- "{.header Checking cluster:} {.emph '{cluster_id}'}"
-    msg_done <- "{.header Checking cluster:} {.emph {cluster_status$cluster_name}}"
-    cli::cli_progress_step(msg, msg_done)
-  }
-
-  # if the cluster isn't running, start it
-  if (
-    !cluster_status$state %in%
-      c("RUNNING", "PENDING", "RESIZING", "STARTING", "RESTARTING")
-  ) {
+  deadline <- db_poll_deadline(poll_timeout, polling_interval)
+  operation <- paste("cluster", cluster_id)
+  cluster <- db_cluster_get(cluster_id = cluster_id, host = host, token = token)
+  if (identical(cluster$state, "TERMINATED")) {
+    db_poll_wait(deadline, 0, operation, cluster$state)
     db_cluster_start(cluster_id = cluster_id, host = host, token = token)
+  } else if ((cluster$state %||% "") %in% c("RUNNING", "TERMINATING")) {
+    return(cluster)
   }
 
-  # wait for cluster to become active
   if (!silent) {
-    msg <- "{.header Attaching to cluster:} {.emph [{cluster_status$state}] '{cluster_status$state_message}'}"
-    msg_done <- "{.header Attached to cluster}"
-    msg_failed <- "{.header Cluster entered [{cluster_status$state}] state}"
-    cli::cli_progress_step(msg, msg_done, msg_failed)
-  }
-
-  while (cluster_status$state != "RUNNING") {
-    Sys.sleep(polling_interval)
-    cluster_status <- db_cluster_get(
-      cluster_id = cluster_id,
-      host = host,
-      token = token
+    cli::cli_progress_step(
+      "Attaching to cluster {.val {cluster_id}} [{cluster$state}]",
+      msg_done = "Attached to cluster {.val {cluster_id}}",
+      msg_failed = "Cluster {.val {cluster_id}} entered [{cluster$state}] state"
     )
-    if (!silent) {
-      cli::cli_progress_update()
-    }
-    if (cluster_status$state %in% c("TERMINATED", "TERMINATING")) {
-      if (!silent) {
-        cli::cli_progress_done(result = "failed")
-      }
-      break
-    }
   }
 
-  if (!silent) {
-    cli::cli_progress_done()
-    cli::cli_end()
+  repeat {
+    state <- cluster$state %||% "UNKNOWN"
+    if (!state %in% c("TERMINATED", "PENDING", "RESIZING", "STARTING", "RESTARTING")) {
+      cli::cli_abort(c(
+        "Could not attach to {operation}. Last state was {.val {state}}.",
+        "i" = "Check the cluster event log before retrying."
+      ))
+    }
+    db_poll_wait(deadline, polling_interval, operation, state)
+    cluster <- db_cluster_get(cluster_id = cluster_id, host = host, token = token)
+    if (identical(cluster$state, "RUNNING")) return(cluster)
+    if ((cluster$state %||% "") %in% c("TERMINATED", "TERMINATING")) {
+      if (!silent) cli::cli_progress_done(result = "failed")
+      return(cluster)
+    }
+    if (!silent) cli::cli_progress_update()
   }
-
-  cluster_status
 }
 
 

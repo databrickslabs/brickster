@@ -146,6 +146,34 @@ test_that("get_and_start_cluster exits when cluster enters terminating state", {
   expect_identical(out$state, "TERMINATING")
 })
 
+test_that("a pending cluster cannot poll past its deadline", {
+  state <- new.env(parent = emptyenv())
+  state$time <- 0
+  local_mocked_bindings(
+    db_poll_time = function() state$time,
+    db_cluster_get = function(...) {
+      state$time <- state$time + 10
+      list(state = "PENDING")
+    },
+    db_cluster_start = function(...) stop("unexpected start"),
+    .package = "brickster"
+  )
+  expect_error(get_and_start_cluster("abc", 0, silent = TRUE, poll_timeout = 5),
+               "Timed out.*cluster abc.*PENDING")
+  expect_equal(state$time, 10)
+})
+
+test_that("get_and_start_cluster does not restart a failed or terminating cluster", {
+  local_mocked_bindings(
+    db_cluster_get = function(cluster_id, ...) list(state = cluster_id),
+    db_cluster_start = function(...) stop("unexpected start"),
+    .package = "brickster"
+  )
+  expect_error(get_and_start_cluster("ERROR", 0, silent = TRUE), "Could not attach")
+  out <- get_and_start_cluster("TERMINATING", 0, silent = TRUE)
+  expect_identical(out$state, "TERMINATING")
+})
+
 test_that("get_latest_dbr selects expected runtime based on flags", {
   runtimes <- list(
     versions = list(

@@ -381,53 +381,52 @@ db_sql_global_warehouse_get <- function(
 
 #' Get and Start Warehouse
 #'
-#' @param polling_interval Number of seconds to wait between status checks
+#' @inheritParams get_and_start_cluster
 #' @inheritParams auth_params
 #' @inheritParams db_sql_warehouse_start
 #'
-#' @details Get information regarding a Databricks cluster. If the cluster is
-#' inactive it will be started and wait until the cluster is active.
+#' @details Starts a stopped warehouse once. If startup has already begun,
+#'   waits for it to finish. A warehouse that stops during startup raises
+#'   an error.
 #'
 #' @seealso [db_sql_warehouse_get()] and [db_sql_warehouse_start()].
 #'
 #' @family Warehouse API
 #' @family Warehouse Helpers
 #'
-#' @returns `db_sql_warehouse_get()`
+#' @returns The running warehouse returned by [db_sql_warehouse_get()].
 #' @export
 get_and_start_warehouse <- function(
   id,
   polling_interval = 5,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = 1200
 ) {
-  # get cluster status
-  warehouse_status <- db_sql_warehouse_get(
-    id = id,
-    host = host,
-    token = token
-  )
-
-  # if the warehouse isn't running, start it
-  if (!warehouse_status$state %in% c("RUNNING", "STARTING")) {
-    db_sql_warehouse_start(
-      id = id,
-      host = host,
-      token = token
-    )
+  deadline <- db_poll_deadline(poll_timeout, polling_interval)
+  operation <- paste("SQL warehouse", id)
+  warehouse <- db_sql_warehouse_get(id = id, host = host, token = token)
+  if (identical(warehouse$state, "STOPPED")) {
+    db_poll_wait(deadline, 0, operation, warehouse$state)
+    db_sql_warehouse_start(id = id, host = host, token = token)
   }
 
-  # wait for warehouse to become active
-  while (warehouse_status$state != "RUNNING") {
-    Sys.sleep(polling_interval)
-    warehouse_status <- db_sql_warehouse_get(
-      id = id,
-      host = host,
-      token = token
-    )
+  # A start request can return before the first state change is visible.
+  starting <- FALSE
+  repeat {
+    state <- warehouse$state %||% "UNKNOWN"
+    if (identical(state, "RUNNING")) return(warehouse)
+    if (identical(state, "STARTING")) {
+      starting <- TRUE
+    } else if (starting || !identical(state, "STOPPED")) {
+      cli::cli_abort(c(
+        "{operation} could not start. Last state was {.val {state}}.",
+        "i" = "Check warehouse health and the event log before retrying."
+      ))
+    }
+    db_poll_wait(deadline, polling_interval, operation, state)
+    warehouse <- db_sql_warehouse_get(id = id, host = host, token = token)
   }
-
-  warehouse_status
 }
 
 new_db_sql_warehouse <- function(x) {

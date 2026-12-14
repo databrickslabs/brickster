@@ -26,6 +26,84 @@ test_that("get_and_start_warehouse starts stopped warehouses", {
   expect_identical(out$state, "RUNNING")
 })
 
+test_that("get_and_start_warehouse allows a delayed start without starting twice", {
+  state <- new.env(parent = emptyenv())
+  state$reads <- 0L
+  state$starts <- 0L
+  local_mocked_bindings(
+    db_sql_warehouse_get = function(...) {
+      state$reads <- state$reads + 1L
+      list(state = c("STOPPED", "STOPPED", "RUNNING")[[state$reads]])
+    },
+    db_sql_warehouse_start = function(...) state$starts <- state$starts + 1L,
+    .package = "brickster"
+  )
+  out <- get_and_start_warehouse("wh", polling_interval = 0, poll_timeout = Inf)
+  expect_identical(out$state, "RUNNING")
+  expect_identical(state$starts, 1L)
+})
+
+test_that("get_and_start_warehouse stops on a failed start", {
+  state <- new.env(parent = emptyenv())
+  state$reads <- 0L
+  local_mocked_bindings(
+    db_sql_warehouse_get = function(...) {
+      state$reads <- state$reads + 1L
+      list(state = c("STARTING", "STOPPED")[[state$reads]])
+    },
+    db_sql_warehouse_start = function(...) stop("unexpected start"),
+    .package = "brickster"
+  )
+  expect_error(get_and_start_warehouse("wh-failed", 0), "wh-failed.*STOPPED")
+  expect_identical(state$reads, 2L)
+})
+
+test_that("unavailable warehouses never receive a start request", {
+  local_mocked_bindings(
+    db_sql_warehouse_get = function(id, ...) list(state = id),
+    db_sql_warehouse_start = function(...) stop("unexpected start"),
+    .package = "brickster"
+  )
+  purrr::walk(c("DELETING", "DELETED", "STOPPING", "UNKNOWN"), function(state) {
+    expect_error(get_and_start_warehouse(state, 0), "could not start")
+  })
+})
+
+test_that("polling sleeps only until the deadline and reports the last state", {
+  state <- new.env(parent = emptyenv())
+  state$time <- 0
+  state$reads <- 0L
+  local_mocked_bindings(
+    Sys.sleep = function(time) state$time <- state$time + time,
+    .package = "base"
+  )
+  local_mocked_bindings(
+    db_poll_time = function() state$time,
+    db_sql_warehouse_get = function(...) {
+      state$reads <- state$reads + 1L
+      list(state = "STARTING")
+    },
+    .package = "brickster"
+  )
+  expect_error(get_and_start_warehouse("wh", polling_interval = 5, poll_timeout = 7),
+               "Timed out.*wh.*STARTING")
+  expect_equal(state$time, 7)
+  expect_identical(state$reads, 2L)
+})
+
+test_that("polling options are validated before looking up compute", {
+  local_mocked_bindings(
+    db_sql_warehouse_get = function(...) stop("unexpected lookup"),
+    .package = "brickster"
+  )
+  purrr::walk(list(NA_real_, NaN, -1, -Inf, 1:2, NULL, "5"), function(x) {
+    expect_error(get_and_start_warehouse("wh", polling_interval = x), "polling_interval")
+    expect_error(get_and_start_warehouse("wh", poll_timeout = x), "poll_timeout")
+  })
+  expect_error(get_and_start_warehouse("wh", poll_timeout = 0), "poll_timeout")
+  expect_error(get_and_start_warehouse("wh", polling_interval = Inf), "polling_interval")
+})
+
 test_that("get_and_start_warehouse skips already running warehouses", {
   state <- new.env(parent = emptyenv())
   state$start_calls <- 0L

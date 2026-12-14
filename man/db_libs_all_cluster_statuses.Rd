@@ -34,9 +34,10 @@ If a library has been set to be installed on all clusters,
 also installed on this specific cluster.
 }
 \seealso{
-Other Libraries API: 
+Other Libraries API:
 \code{\link{db_libs_cluster_status}()},
 \code{\link{db_libs_install}()},
-\code{\link{db_libs_uninstall}()}
+\code{\link{db_libs_uninstall}()},
+\code{\link{wait_for_lib_installs}()}
 }
 \concept{Libraries API}
