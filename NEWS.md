@@ -1,5 +1,9 @@
 # brickster (development version)
 
+-   `db_query_update()` accepts `OWNER` and `VIEWER`, includes only supplied fields in the update mask, and rejects empty updates.
+-   `db_repo_update()` requires exactly one non-empty branch or tag and sends only that reference.
+-   `sql_file_task()` leaves the source unset by default so Databricks can select the workspace or Git repository.
+-   `db_jobs_update()` no longer sends an empty job cluster array when updating unrelated settings.
 -   brickster now requires dbplyr 2.5.1 or later. To upgrade, run `install.packages("dbplyr")`.
 -   dbplyr saves, table analysis and persistent `copy_to()` calls now agree with DBI on qualified names.
 -   Generating temporary view names no longer changes R's random number sequence.

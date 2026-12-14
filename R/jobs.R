@@ -51,27 +51,8 @@ db_jobs_create <- function(
   token = db_token(),
   perform_request = TRUE
 ) {
-  # parameters converted to nested structure to conform to api
-  parameters <- purrr::imap(
-    parameters,
-    ~ {
-      list(name = .y, default = .x)
-    }
-  )
-  parameters <- stats::setNames(parameters, NULL)
-
-  # jobs clusters is transformed to meet API structure required
-  job_clusters <- purrr::imap(
-    job_clusters,
-    ~ {
-      stopifnot(is.new_cluster(.x))
-      list(
-        "job_cluster_key" = .y,
-        "new_cluster" = .x
-      )
-    }
-  )
-  job_clusters <- unname(job_clusters)
+  parameters <- db_jobs_prepare_parameters(parameters)
+  job_clusters <- db_jobs_prepare_clusters(job_clusters)
 
   body <- list(
     name = name,
@@ -270,19 +251,13 @@ db_jobs_reset <- function(
   token = db_token(),
   perform_request = TRUE
 ) {
-  parameters <- purrr::imap(
-    parameters,
-    ~ {
-      list(name = .y, default = .x)
-    }
-  )
-  parameters <- stats::setNames(parameters, NULL)
+  parameters <- db_jobs_prepare_parameters(parameters)
 
   if (!is.null(queue)) {
     queue <- list(enabled = queue)
   }
 
-  job_clusters <- prepare_jobs_clusters(job_clusters)
+  job_clusters <- db_jobs_prepare_clusters(job_clusters)
   body <- list(
     name = name,
     tasks = tasks,
@@ -351,17 +326,8 @@ db_jobs_update <- function(
   token = db_token(),
   perform_request = TRUE
 ) {
-  # jobs clusters is transformed to meet API structure required
-  job_clusters <- prepare_jobs_clusters(job_clusters)
-  if (!is.null(parameters)) {
-    parameters <- purrr::imap(
-      parameters,
-      ~ {
-        list(name = .y, default = .x)
-      }
-    )
-    parameters <- stats::setNames(parameters, NULL)
-  }
+  job_clusters <- db_jobs_prepare_clusters(job_clusters)
+  parameters <- db_jobs_prepare_parameters(parameters)
 
   if (!is.null(queue)) {
     queue <- list(enabled = queue)
@@ -569,7 +535,7 @@ db_jobs_runs_submit <- function(
   perform_request = TRUE
 ) {
   # jobs clusters is transformed to meet API structure required
-  job_clusters <- prepare_jobs_clusters(job_clusters)
+  job_clusters <- db_jobs_prepare_clusters(job_clusters)
 
   body <- list(
     run_name = run_name,
@@ -881,19 +847,19 @@ db_jobs_runs_delete <- function(
 }
 
 
-prepare_jobs_clusters <- function(x) {
-  # jobs clusters is transformed to meet API structure required
-  job_clusters <- purrr::imap(
-    x,
-    ~ {
-      stopifnot(is.new_cluster(.x))
-      list(
-        "job_cluster_key" = .y,
-        "new_cluster" = .x
-      )
-    }
-  )
-  job_clusters <- unname(job_clusters)
+db_jobs_prepare_clusters <- function(x) {
+  if (is.null(x)) return(NULL)
+  unname(purrr::imap(x, function(cluster, key) {
+    stopifnot(is.new_cluster(cluster))
+    list(job_cluster_key = key, new_cluster = cluster)
+  }))
+}
+
+db_jobs_prepare_parameters <- function(x) {
+  if (is.null(x)) return(NULL)
+  unname(purrr::imap(x, function(value, name) {
+    list(name = name, default = value)
+  }))
 }
 
 new_db_job <- function(x) {

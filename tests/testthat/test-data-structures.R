@@ -92,6 +92,12 @@ test_that("task object behaviour", {
   expect_s3_class(sf_task, c("SqlFileTask", "JobTask"))
   expect_true(is.sql_file_task(sf_task))
   expect_true(is.valid_task_type(sf_task))
+  expect_identical(sf_task$file, list(path = "mock_path"))
+  purrr::walk(c("GIT", "WORKSPACE"), function(source) {
+    task <- sql_file_task("query.sql", "wh", source = source)
+    expect_identical(task$file$source, source)
+  })
+  expect_error(sql_file_task("query.sql", "wh", source = "INVALID"), "WORKSPACE")
 
   # for each task
   fe_nb_task <- job_task(

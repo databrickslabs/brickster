@@ -25,7 +25,7 @@ db_query_update(
 \arguments{
 \item{id}{Query id}
 
-\item{warehouse_id}{description}
+\item{warehouse_id}{ID of the SQL warehouse that runs the query.}
 
 \item{query_text}{Text of the query to be run.}
 
@@ -41,7 +41,7 @@ about this query such as usage notes.}
 
 \item{parent_path}{Workspace path of the workspace folder containing the object.}
 
-\item{run_as_mode}{Sets the "Run as" role for the object.}
+\item{run_as_mode}{Run the query as its \code{OWNER} or the current \code{VIEWER}.}
 
 \item{apply_auto_limit}{Whether to apply a 1000 row limit to the query result.}
 
@@ -63,10 +63,12 @@ warehouse resources with these tags.}
 If \code{perform_request = TRUE}, returns endpoint-specific API output. If \code{FALSE}, returns an \code{httr2_request}.
 }
 \description{
-Update a SQL Query
+Supply at least one query field. Omitted fields keep their existing values.
+\code{auto_resolve_display_name} controls conflict resolution and cannot be updated
+on its own.
 }
 \seealso{
-Other SQL Queries API: 
+Other SQL Queries API:
 \code{\link{db_query_create}()},
 \code{\link{db_query_delete}()},
 \code{\link{db_query_get}()},

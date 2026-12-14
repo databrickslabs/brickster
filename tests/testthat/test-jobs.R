@@ -104,6 +104,13 @@ test_that("Jobs API - don't perform", {
     perform_request = FALSE
   )
   expect_s3_class(resp_update, "httr2_request")
+  expect_identical(resp_update$body$data$new_settings, list(name = "brickster example: renamed job"))
+
+  clear <- db_jobs_update(
+    job_id = "some_job_id", job_clusters = list(), parameters = list(), perform_request = FALSE
+  )
+  expect_identical(clear$body$data$new_settings, list(job_clusters = list(), parameters = list()))
+  expect_match(db_request_json(clear), '"job_clusters":[]', fixed = TRUE)
 
   resp_update_params <- db_jobs_update(
     job_id = "some_job_id",
@@ -130,6 +137,11 @@ test_that("Jobs API - don't perform", {
     perform_request = FALSE
   )
   expect_s3_class(resp_reset, "httr2_request")
+  updated <- db_jobs_update("some_job_id", job_clusters = job_clusters, perform_request = FALSE)
+  expected <- list(list(job_cluster_key = "simple_cluster", new_cluster = job_clusters[[1]]))
+  expect_identical(resp_create$body$data$job_clusters, expected)
+  expect_identical(updated$body$data$new_settings$job_clusters, expected)
+  expect_identical(resp_reset$body$data$new_settings$job_clusters, expected)
 
   resp_reset_no_schedule <- db_jobs_reset(
     job_id = "some_job_id",

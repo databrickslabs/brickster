@@ -34,14 +34,14 @@ If \code{perform_request = TRUE}, returns endpoint-specific API output. If \code
 Updates the repo to the given branch or tag.
 }
 \details{
-Specify either \code{branch} or \code{tag}, not both.
+Specify exactly one non-empty \code{branch} or \code{tag}.
 
 Updating the repo to a tag puts the repo in a detached HEAD state.
 Before committing new changes, you must update the repo to a branch instead
 of the detached HEAD.
 }
 \seealso{
-Other Repos API: 
+Other Repos API:
 \code{\link{db_repo_create}()},
 \code{\link{db_repo_delete}()},
 \code{\link{db_repo_get}()},
