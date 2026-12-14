@@ -4,12 +4,18 @@
 \alias{dbColumnInfo,DatabricksResult-method}
 \title{Get column information from result}
 \usage{
-\S4method{dbColumnInfo}{DatabricksResult}(res, ...)
+\S4method{dbColumnInfo}{DatabricksResult}(res, ..., poll_timeout = Inf)
 }
 \arguments{
 \item{res}{A DatabricksResult object}
 
 \item{...}{Additional arguments (ignored)}
+
+\item{poll_timeout}{Positive number of seconds to wait for SQL execution,
+measured from the start of this call. The default (\code{Inf}) waits indefinitely.
+The limit is checked between requests. A request in progress can finish
+later. Timing out stops local polling and leaves the statement running.
+Check the statement ID with \code{\link[=db_sql_exec_status]{db_sql_exec_status()}} before resubmitting.}
 }
 \value{
 A data.frame with column names and types

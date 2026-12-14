@@ -18,7 +18,8 @@ db_sql_exec_and_wait(
   host = db_host(),
   token = db_token(),
   show_progress = TRUE,
-  query_tags = NULL
+  query_tags = NULL,
+  poll_timeout = Inf
 )
 }
 \arguments{
@@ -69,12 +70,20 @@ for details.}
 
 \item{token}{Databricks workspace token, defaults to calling \code{\link[=db_token]{db_token()}}.}
 
+\item{show_progress}{If \code{TRUE}, show progress updates during query execution (default: \code{TRUE})}
+
 \item{query_tags}{Optional named list of execution-level query tags, for
 example \code{list(team = "informatics", environment = "dev")}. Supply at most
 20 tags with unique, non-empty names and single string values. Use a \code{NULL}
 value for a key-only tag. \code{NULL} or \code{list()} omits tags from the request.
 Tags are recorded in \code{system.query.history.query_tags}; they are distinct
 from the saved-query metadata \code{tags} in \code{\link[=db_query_create]{db_query_create()}}.}
+
+\item{poll_timeout}{Positive number of seconds to wait for SQL execution,
+measured from the start of this call. The default (\code{Inf}) waits indefinitely.
+The limit is checked between requests. A request in progress can finish
+later. Timing out stops local polling and leaves the statement running.
+Check the statement ID with \code{\link[=db_sql_exec_status]{db_sql_exec_status()}} before resubmitting.}
 }
 \value{
 Status response with manifest when query completes successfully

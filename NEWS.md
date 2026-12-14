@@ -1,5 +1,6 @@
 # brickster (development version)
 
+-   `db_sql_query()` and DBI methods that wait for SQL completion accept `poll_timeout` in seconds. The default remains unlimited. A timeout stops local polling and reports the statement ID.
 -   `db_context_command_run()` requires exactly one of `command` and `command_file`.
 -   `db_context_command_run_and_wait()` parses Python results with the default or explicit language and waits for cancellation to finish.
 -   `db_context_command_run_and_wait()` accepts `poll_timeout` in seconds. The default remains unlimited.

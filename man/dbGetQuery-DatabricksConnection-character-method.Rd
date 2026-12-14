@@ -12,7 +12,8 @@
   ...,
   query_tags = conn@query_tags,
   n = -1,
-  row_limit = NULL
+  row_limit = NULL,
+  poll_timeout = Inf
 )
 }
 \arguments{
@@ -40,6 +41,12 @@ supplied list replaces all connection tags for this statement only;
 result set, but unlike the \code{LIMIT} clause in SQL, it also sets the
 \code{truncated} field in the response to indicate whether the result was trimmed
 due to the limit or not.}
+
+\item{poll_timeout}{Positive number of seconds to wait for SQL execution,
+measured from the start of this call. The default (\code{Inf}) waits indefinitely.
+The limit is checked between requests. A request in progress can finish
+later. Timing out stops local polling and leaves the statement running.
+Check the statement ID with \code{\link[=db_sql_exec_status]{db_sql_exec_status()}} before resubmitting.}
 }
 \value{
 A data frame with up to \code{n} rows. \code{INLINE} results contain character

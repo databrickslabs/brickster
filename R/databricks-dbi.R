@@ -327,6 +327,7 @@ setMethod(
 #'   `-1` or `Inf` for all rows. If `row_limit` is also set, the smaller limit applies.
 #' @inheritParams dbSendQuery,DatabricksConnection,character-method
 #' @inheritParams db_sql_exec_query
+#' @inheritParams db_sql_query
 #' @returns A data frame with up to `n` rows. `INLINE` results contain character
 #'   columns with `NA_character_` for SQL nulls. Use `EXTERNAL_LINKS` to
 #'   retrieve typed columns.
@@ -343,7 +344,8 @@ setMethod(
     ...,
     query_tags = conn@query_tags,
     n = -1,
-    row_limit = NULL
+    row_limit = NULL,
+    poll_timeout = Inf
   ) {
     db_assert_statement(statement)
     n <- db_validate_fetch_size(n)
@@ -359,6 +361,7 @@ setMethod(
       statement = statement,
       query_tags = query_tags,
       row_limit = row_limit,
+      poll_timeout = poll_timeout,
       catalog = if (nzchar(conn@catalog)) conn@catalog else NULL,
       schema = if (nzchar(conn@schema)) conn@schema else NULL,
       return_arrow = FALSE,
@@ -380,15 +383,16 @@ setMethod(
 #' @param statement SQL statement
 #' @param ... Additional arguments (ignored)
 #' @inheritParams dbSendQuery,DatabricksConnection,character-method
+#' @inheritParams db_sql_query
 #' @returns A DatabricksResult object
 #' @family DBI Methods
 #' @export
 setMethod(
   "dbSendStatement",
   signature = c(conn = "DatabricksConnection", statement = "character"),
-  function(conn, statement, ..., query_tags = conn@query_tags) {
+  function(conn, statement, ..., query_tags = conn@query_tags, poll_timeout = Inf) {
     db_assert_statement(statement)
-    status <- db_execute_statement(conn, statement, "EXTERNAL_LINKS", query_tags)
+    status <- db_execute_statement(conn, statement, "EXTERNAL_LINKS", query_tags, poll_timeout)
     new(
       "DatabricksResult",
       statement_id = status$statement_id,
@@ -405,21 +409,24 @@ setMethod(
 #' @param statement SQL statement
 #' @param ... Additional arguments (ignored)
 #' @inheritParams dbSendQuery,DatabricksConnection,character-method
+#' @inheritParams db_sql_query
 #' @returns Number of rows in result set (from metadata, without loading data)
 #' @family DBI Methods
 #' @export
 setMethod(
   "dbExecute",
   signature = c(conn = "DatabricksConnection", statement = "character"),
-  function(conn, statement, ..., query_tags = conn@query_tags) {
+  function(conn, statement, ..., query_tags = conn@query_tags, poll_timeout = Inf) {
     db_assert_statement(statement)
 
-    status <- db_execute_statement(conn, statement, "EXTERNAL_LINKS", query_tags)
+    status <- db_execute_statement(conn, statement, "EXTERNAL_LINKS", query_tags, poll_timeout)
     as.integer(status$manifest$total_row_count %||% 0L)
   }
 )
 
-db_execute_statement <- function(conn, statement, disposition, query_tags = conn@query_tags) {
+db_execute_statement <- function(
+  conn, statement, disposition, query_tags = conn@query_tags, poll_timeout = Inf
+) {
   db_sql_exec_and_wait(
     warehouse_id = conn@warehouse_id,
     statement = statement,
@@ -429,6 +436,7 @@ db_execute_statement <- function(conn, statement, disposition, query_tags = conn
     disposition = disposition,
     format = if (disposition == "INLINE") "JSON_ARRAY" else "ARROW_STREAM",
     wait_timeout = "10s",
+    poll_timeout = poll_timeout,
     host = conn@host,
     token = conn@token,
     show_progress = FALSE
@@ -453,12 +461,14 @@ db_validate_fetch_size <- function(n, allow_na = FALSE) {
   n
 }
 
-db_result_cursor <- function(res, show_progress = FALSE) {
+db_result_cursor <- function(res, show_progress = FALSE, poll_timeout = Inf) {
   db_assert_valid_result(res)
+  deadline <- db_poll_deadline(poll_timeout, 1)
   cursor <- res@cursor
   if (!cursor$completed && is.null(cursor$response)) {
     cursor$response <- db_sql_exec_poll_for_success(
       statement_id = res@statement_id,
+      deadline = deadline,
       show_progress = show_progress,
       host = res@connection@host,
       token = res@connection@token
@@ -472,6 +482,9 @@ db_result_cursor <- function(res, show_progress = FALSE) {
 #' @details Each fetch resumes at the first unread row. Fetching zero rows
 #'   returns the schema without advancing the result. After the final row,
 #'   further fetches return an empty data frame with the same columns.
+#'   If polling times out, call `dbFetch()` again on the same result to resume
+#'   waiting without submitting the statement again.
+#' @inheritParams db_sql_query
 #' @param res A DatabricksResult object
 #' @param n Maximum number of rows to fetch. Use `-1`, `Inf` or `NA` for
 #'   all remaining rows.
@@ -486,11 +499,12 @@ setMethod("dbFetch", "DatabricksResult", function(
   res,
   n = -1,
   show_progress = res@connection@show_progress,
-  ...
+  ...,
+  poll_timeout = Inf
 ) {
   db_assert_show_progress(show_progress)
   n <- db_validate_fetch_size(n, allow_na = TRUE)
-  cursor <- db_result_cursor(res, show_progress)
+  cursor <- db_result_cursor(res, show_progress, poll_timeout)
   if (cursor$completed) {
     return(cursor$empty %||% data.frame())
   }
@@ -593,13 +607,14 @@ setMethod("dbGetRowsAffected", "DatabricksResult", function(res, ...) {
 
 #' Get column information from result
 #' @details Waits for the query to finish without consuming any result rows.
+#' @inheritParams db_sql_query
 #' @param res A DatabricksResult object
 #' @param ... Additional arguments (ignored)
 #' @returns A data.frame with column names and types
 #' @family DBI Methods
 #' @export
-setMethod("dbColumnInfo", "DatabricksResult", function(res, ...) {
-  columns <- db_result_cursor(res)$schema$columns
+setMethod("dbColumnInfo", "DatabricksResult", function(res, ..., poll_timeout = Inf) {
+  columns <- db_result_cursor(res, poll_timeout = poll_timeout)$schema$columns
   tibble::tibble(
     name = purrr::map_chr(columns, "name"),
     type = purrr::map_chr(columns, "type_name")

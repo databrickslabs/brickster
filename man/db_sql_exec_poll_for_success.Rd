@@ -10,7 +10,8 @@ db_sql_exec_poll_for_success(
   show_progress = TRUE,
   host = db_host(),
   token = db_token(),
-  resp = NULL
+  resp = NULL,
+  deadline = Inf
 )
 }
 \arguments{
@@ -26,6 +27,8 @@ db_sql_exec_poll_for_success(
 \item{token}{Databricks workspace token, defaults to calling \code{\link[=db_token]{db_token()}}.}
 
 \item{resp}{Optional initial response from \code{\link[=db_sql_exec_query]{db_sql_exec_query()}}.}
+
+\item{deadline}{Elapsed time after which to stop requesting status updates.}
 }
 \description{
 Poll a Query Until Successful

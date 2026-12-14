@@ -464,3 +464,45 @@ test_that("immediate and polled SQL failures preserve literal server messages", 
   expect_error(db_sql_query("wh", "pending", show_progress = FALSE), "unknown")
   expect_error(db_sql_query("wh", "query", show_progress = FALSE), "unknown")
 })
+
+test_that("SQL polling stops at the deadline without an extra status request", {
+  state <- new.env(parent = emptyenv())
+  state$time <- 0
+  state$polls <- 0L
+  state$submits <- 0L
+  local_mocked_bindings(
+    Sys.sleep = function(time) state$time <- state$time + time,
+    .package = "base"
+  )
+  local_mocked_bindings(
+    db_poll_time = function() state$time,
+    db_sql_exec_query = function(...) {
+      state$submits <- state$submits + 1L
+      state$time <- state$time + 1
+      list(statement_id = "query-1", status = list(state = "PENDING"))
+    },
+    db_sql_exec_status = function(...) {
+      state$polls <- state$polls + 1L
+      list(status = list(state = "RUNNING"))
+    },
+    db_sql_exec_cancel = function(...) stop("unexpected cancellation"),
+    .package = "brickster"
+  )
+  expect_error(
+    db_sql_query("warehouse", "SELECT 1", show_progress = FALSE, poll_timeout = 1.15),
+    "SQL statement query-1.*RUNNING"
+  )
+  expect_equal(state$time, 1.15)
+  expect_identical(state$polls, 2L)
+  expect_identical(state$submits, 1L)
+})
+
+test_that("invalid SQL polling limits fail before submitting a statement", {
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) stop("unexpected SQL submission"),
+    .package = "brickster"
+  )
+  purrr::walk(list(0, -Inf, NA_real_, NaN, TRUE, NULL, c(1, 2), "1"), function(limit) {
+    expect_error(db_sql_query("warehouse", "SELECT 1", poll_timeout = limit), "poll_timeout")
+  })
+})
