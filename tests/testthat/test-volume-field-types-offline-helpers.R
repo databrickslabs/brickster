@@ -48,17 +48,21 @@ test_that("volume writes carry partial field types through every table-name meth
   })
   expect_equal(state$uploads, 3L)
   expect_equal(state$cleanups, 3L)
-  expect_length(state$sql, 6L)
-  purrr::walk(state$sql[c(1L, 3L, 5L)], function(sql) {
-    expect_match(sql, "^CREATE OR REPLACE TABLE")
+  expect_length(state$sql, 12L)
+  purrr::walk(c(1L, 5L, 9L), function(i) {
+    sql <- state$sql[[i]]
+    stage <- sub("CREATE TABLE (.*) \\(`id`.*", "\\1", sql)
+    expect_match(stage, "`brickster_stage_", fixed = TRUE)
     expect_match(sql, paste0(
       "(`id` BIGINT, `amount` DECIMAL(12, 2), `label` STRING, ",
       "`code` VARCHAR(10), `fixed` CHAR(5), `items` ARRAY<BIGINT>)"
     ), fixed = TRUE)
-  })
-  purrr::walk(state$sql[c(2L, 4L, 6L)], function(sql) {
-    expect_match(sql, "^INSERT INTO")
-    expect_match(sql, "(`id`, `amount`, `label`, `code`, `fixed`, `items`) SELECT * FROM READ_FILES(", fixed = TRUE)
+    insert <- state$sql[[i + 1L]]
+    expect_true(startsWith(insert, paste("INSERT INTO", stage)))
+    expect_match(insert, "(`id`, `amount`, `label`, `code`, `fixed`, `items`) SELECT * FROM READ_FILES(", fixed = TRUE)
+    name <- if (i == 5L) "`s`.`target`" else "`target`"
+    expect_identical(state$sql[[i + 2L]], paste("CREATE OR REPLACE TABLE", name, "DEEP CLONE", stage))
+    expect_identical(state$sql[[i + 3L]], paste("DROP TABLE IF EXISTS", stage))
   })
 })
 

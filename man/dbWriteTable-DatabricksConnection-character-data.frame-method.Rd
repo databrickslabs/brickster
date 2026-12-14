@@ -25,7 +25,11 @@
 
 \item{value}{Data frame to write}
 
-\item{overwrite}{If \code{TRUE}, overwrite existing table}
+\item{overwrite}{If \code{TRUE}, replace the destination in one statement.
+With explicit \code{field.types}, this first loads a managed staging table
+in the same schema and replaces the target with a \verb{DEEP CLONE}. This
+requires table creation privileges, clone support and extra storage.
+The staging table is dropped on exit.}
 
 \item{append}{If \code{TRUE}, append to existing table}
 

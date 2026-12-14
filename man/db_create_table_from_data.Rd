@@ -4,13 +4,7 @@
 \alias{db_create_table_from_data}
 \title{Create table from data frame structure}
 \usage{
-db_create_table_from_data(
-  conn,
-  quoted_name,
-  value,
-  field.types,
-  overwrite = FALSE
-)
+db_create_table_from_data(conn, quoted_name, value, field.types)
 }
 \description{
 Create table from data frame structure

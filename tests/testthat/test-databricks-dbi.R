@@ -286,6 +286,26 @@ test_that("DatabricksResult edge cases work offline", {
   expect_shape(empty_result, nrow = 0)
 })
 
+test_that("an invalid typed overwrite leaves existing data intact", {
+  skip_on_cran()
+  skip_unless_warehouse_available()
+  con <- dbConnect(
+    DatabricksSQL(), warehouse_id = Sys.getenv("DATABRICKS_WAREHOUSE_ID"),
+    show_progress = FALSE
+  )
+  withr::defer(dbDisconnect(con))
+  name <- fs::path_file(fs::file_temp(pattern = "brickster_overwrite_"))
+  dbWriteTable(con, name, data.frame(id = 123L))
+  withr::defer(dbRemoveTable(con, name))
+
+  expect_error(
+    dbWriteTable(con, name, data.frame(code = "too long"), overwrite = TRUE,
+                 field.types = c(code = "VARCHAR(3)")),
+    "DELTA_EXCEED_CHAR_VARCHAR_LIMIT"
+  )
+  expect_identical(dbReadTable(con, name)$id, 123L)
+})
+
 test_that("volume writes preserve field types across appends and replacements", {
   skip_on_cran()
   staging_volume <- Sys.getenv("DATABRICKS_TEST_VOLUME")
