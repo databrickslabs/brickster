@@ -41,6 +41,7 @@ Execute SQL query and return results
 Other DBI Methods:
 \code{\link{dbConnect,DatabricksDriver-method}},
 \code{\link{dbExecute,DatabricksConnection,character-method}},
+\code{\link{dbGetRowsAffected,DatabricksResult-method}},
 \code{\link{dbSendQuery,DatabricksConnection,character-method}},
 \code{\link{dbSendStatement,DatabricksConnection,character-method}}
 }

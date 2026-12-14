@@ -1017,6 +1017,7 @@ test_that("query execution DBI methods dispatch expected options", {
     db_sql_exec_and_wait = function(...) {
       args <- list(...)
       state$exec_calls[[length(state$exec_calls) + 1L]] <- args
+      if (startsWith(args$statement, "SET ")) return(list(statement_id = "stmt-2"))
       if (grepl("^DROP TABLE", args$statement)) {
         return(list(manifest = list()))
       }
@@ -1032,6 +1033,8 @@ test_that("query execution DBI methods dispatch expected options", {
   res_stmt <- dbSendStatement(con, "SET spark.sql.shuffle.partitions = 1")
   expect_s4_class(res_stmt, "DatabricksResult")
   expect_identical(res_stmt@statement_id, "stmt-2")
+  expect_true(dbHasCompleted(res_stmt))
+  expect_equal(dbGetRowsAffected(res_stmt), 0)
 
   out_limit <- dbGetQuery(con, "SELECT * FROM some_table LIMIT 0")
   expect_identical(out_limit$ok, TRUE)
@@ -1048,20 +1051,134 @@ test_that("query execution DBI methods dispatch expected options", {
   expect_identical(state$query_calls[[1]]$wait_timeout, "0s")
   expect_identical(state$query_calls[[1]]$disposition, "EXTERNAL_LINKS")
   expect_identical(state$query_calls[[1]]$format, "ARROW_STREAM")
-  expect_identical(state$query_calls[[2]]$wait_timeout, "0s")
-  expect_identical(state$query_calls[[3]]$disposition, "INLINE")
-  expect_false(state$query_calls[[3]]$show_progress)
-  expect_identical(state$query_calls[[4]]$disposition, "EXTERNAL_LINKS")
+  expect_identical(state$exec_calls[[1]]$disposition, "INLINE")
+  expect_identical(state$exec_calls[[1]]$wait_timeout, "10s")
+  expect_identical(state$query_calls[[2]]$disposition, "INLINE")
+  expect_false(state$query_calls[[2]]$show_progress)
+  expect_identical(state$query_calls[[3]]$disposition, "EXTERNAL_LINKS")
 
   con_inline <- make_dbi_test_con(disposition = "INLINE")
   res_inline <- dbSendQuery(con_inline, "SELECT 2")
   expect_s4_class(res_inline, "DatabricksResult")
-  expect_identical(state$query_calls[[5]]$disposition, "INLINE")
-  expect_identical(state$query_calls[[5]]$format, "JSON_ARRAY")
+  expect_identical(state$query_calls[[4]]$disposition, "INLINE")
+  expect_identical(state$query_calls[[4]]$format, "JSON_ARRAY")
 
   out_inline <- dbGetQuery(con_inline, "SELECT * FROM inline_table")
   expect_identical(out_inline$ok, TRUE)
-  expect_identical(state$query_calls[[6]]$disposition, "INLINE")
+  expect_identical(state$query_calls[[5]]$disposition, "INLINE")
+})
+
+test_that("dbSendStatement waits for DML and reads its affected row count", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) {
+      list(statement_id = "dml", status = list(state = "PENDING"))
+    },
+    db_sql_exec_status = function(statement_id, ...) {
+      expect_identical(statement_id, "dml")
+      list(
+        statement_id = statement_id,
+        status = list(state = "SUCCEEDED"),
+        manifest = list(
+          total_row_count = 1L,
+          schema = list(columns = list(
+            list(name = "num_affected_rows"), list(name = "num_inserted_rows")
+          ))
+        ),
+        result = list(data_array = list(list("4", "4")))
+      )
+    },
+    .package = "brickster"
+  )
+  res <- dbSendStatement(con, "INSERT INTO t SELECT id FROM range(4)")
+  expect_true(dbHasCompleted(res))
+  expect_equal(dbGetRowsAffected(res), 4)
+  expect_equal(dbGetRowCount(res), 0)
+  expect_equal(nrow(dbFetch(res)), 0L)
+  expect_invisible(dbClearResult(res))
+})
+
+test_that("dbSendStatement propagates errors that arrive after submission", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) {
+      list(statement_id = "dml", status = list(state = "RUNNING"))
+    },
+    db_sql_exec_status = function(...) {
+      list(status = list(state = "FAILED", error = list(message = "Invalid input")))
+    },
+    .package = "brickster"
+  )
+  expect_error(dbSendStatement(con, "INSERT INTO t VALUES (1)"),
+               "Invalid input", class = "brickster_sql_error")
+})
+
+test_that("dbExecute reads DML summaries without downloading ordinary query results", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$submits <- 0L
+  state$downloads <- 0L
+  local_mocked_bindings(
+    db_sql_exec_and_wait = function(statement, format, ...) {
+      state$submits <- state$submits + 1L
+      list(
+        manifest = list(
+          format = format,
+          total_row_count = 1L,
+          schema = list(columns = list(list(name = "num_affected_rows")))
+        ),
+        result = if (format == "JSON_ARRAY") list(data_array = list(list("4")))
+      )
+    },
+    db_sql_fetch_results = function(resp, row_limit, ...) {
+      expect_identical(row_limit, 1L)
+      state$downloads <- state$downloads + 1L
+      if (state$downloads > 1L) stop("unavailable")
+      data.frame(num_affected_rows = 3L)
+    },
+    .package = "brickster"
+  )
+
+  expect_equal(dbExecute(con, "  insert into t select id from range(4)"), 4)
+  queries <- c(
+    "SELECT 5 AS num_affected_rows",
+    "-- INSERT INTO t\n SELECT 5 AS num_affected_rows",
+    "/* job /* nested */ UPDATE */ SELECT 5 AS num_affected_rows",
+    "WITH src AS (SELECT ') INSERT' AS s) SELECT 5 AS num_affected_rows FROM src",
+    "WITH one(x) AS (SELECT 5), two AS (SELECT * FROM one) SELECT x AS num_affected_rows FROM two"
+  )
+  purrr::walk(queries, \(sql) expect_equal(dbExecute(con, sql), 1))
+  expect_identical(state$downloads, 0L)
+  expect_equal(dbExecute(con, "/* insert */ INSERT INTO t SELECT id FROM range(3)"), 3)
+  expect_warning(
+    count <- dbExecute(con, "/* delete */ DELETE FROM t"),
+    "Statement succeeded"
+  )
+  expect_equal(count, -1)
+  expect_identical(state$submits, length(queries) + 3L)
+  expect_identical(state$downloads, 2L)
+})
+
+test_that("a CTE can also precede an actual write", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  local_mocked_bindings(
+    db_sql_exec_and_wait = function(...) {
+      list(
+        statement_id = "cte",
+        manifest = list(
+          format = "JSON_ARRAY", total_row_count = 1L,
+          schema = list(columns = list(list(name = "num_affected_rows")))
+        ),
+        result = list(data_array = list(list("8")))
+      )
+    },
+    .package = "brickster"
+  )
+  prefix <- "/* job */ WITH a(x) AS (SELECT id FROM range(8)), b AS (SELECT x FROM a)"
+  write <- dbSendStatement(con, paste(prefix, "INSERT INTO t SELECT x FROM b"))
+  expect_equal(dbGetRowsAffected(write), 8)
+  query <- dbSendStatement(con, paste(prefix, "SELECT count(*) AS num_affected_rows FROM b"))
+  expect_equal(dbGetRowsAffected(query), -1)
 })
 
 test_that("query and fetch progress default to connection setting", {
@@ -1117,6 +1234,21 @@ test_that("query and fetch progress default to connection setting", {
 
   expect_identical(state$query_progress, c(FALSE, TRUE))
   expect_false(state$fetch_progress)
+})
+
+test_that("dbFetch reports terminal errors before attempting to fetch results", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) list(statement_id = "stmt-1"),
+    db_sql_exec_status = function(...) {
+      list(status = list(state = "FAILED", error = list(message = "Invalid column {x}")))
+    },
+    db_sql_fetch_results = function(...) stop("unexpected fetch"),
+    .package = "brickster"
+  )
+
+  res <- dbSendQuery(con, "SELECT x FROM tbl")
+  expect_error(dbFetch(res), "Invalid column {x}", fixed = TRUE)
 })
 
 test_that("dbFetch processes inline results from dbSendQuery", {

@@ -45,7 +45,7 @@
 #' @param format One of `"JSON_ARRAY"` (default), `"ARROW_STREAM"`, or `"CSV"`.
 #' See [docs](https://docs.databricks.com/api/workspace/statementexecution/executestatement)
 #' for details.
-#' @param wait_timeout String, default is `"10s"`. The time in seconds the call
+#' @param wait_timeout String, default is `"0s"`. The time in seconds the call
 #' will wait for the statement's result set as `Ns`, where `N` can be set to
 #' `0` or to a value between `5` and `50`.
 #' When set to `0s`, the statement will execute in asynchronous mode and the
@@ -287,34 +287,37 @@ db_sql_abort <- function(status) {
 #' Poll a Query Until Successful
 #'
 #' @inheritParams db_sql_exec_cancel
-#' @param interval Number of seconds between status checks.
+#' @param interval Maximum seconds between checks. The first delay is at most
+#'   0.1 seconds and doubles after each pending response until it reaches this limit.
 #' @param show_progress If `TRUE`, show progress updates during polling (default: `TRUE`)
+#' @param resp Optional initial response from [db_sql_exec_query()].
 db_sql_exec_poll_for_success <- function(
   statement_id,
   interval = 1,
   show_progress = TRUE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  resp = NULL
 ) {
-  is_query_running <- TRUE
-
-  while (is_query_running) {
-    status <- db_sql_exec_status(
-      statement_id = statement_id,
-      host = host,
-      token = token
-    )
-
-    if (status$status$state == "SUCCEEDED") {
-      is_query_running <- FALSE
-    } else if (status$status$state %in% c("FAILED", "CLOSED", "CANCELED")) {
-      db_sql_abort(status$status)
-    } else {
-      Sys.sleep(interval)
+  running <- c("RUNNING", "PENDING")
+  if (is.null(resp) || (resp$status$state %||% "") %in% running) {
+    delay <- min(interval, 0.1)
+    if (show_progress) {
+      cli::cli_progress_step("Executing query")
+    }
+    repeat {
+      resp <- db_sql_exec_status(statement_id = statement_id, host = host, token = token)
+      if (!(resp$status$state %||% "") %in% running) break
+      Sys.sleep(delay)
+      delay <- min(2 * delay, interval)
     }
   }
 
-  status
+  if (!identical(resp$status$state, "SUCCEEDED")) {
+    db_sql_abort(resp$status)
+  }
+
+  resp
 }
 
 
@@ -360,7 +363,7 @@ db_sql_format_query_tags <- function(query_tags) {
 #' This separates the execution/polling logic from result fetching.
 #'
 #' @inheritParams db_sql_exec_query
-#' @param wait_timeout Initial wait timeout (default "30s")
+#' @param wait_timeout Initial wait timeout (default "0s")
 #' @returns Status response with manifest when query completes successfully
 #' @keywords internal
 db_sql_exec_and_wait <- function(
@@ -405,26 +408,10 @@ db_sql_exec_and_wait <- function(
     token = token
   )
 
-  # Poll for completion if still running
-  if (resp$status$state %in% c("RUNNING", "PENDING")) {
-    if (show_progress) {
-      cli::cli_progress_step("Executing query")
-    }
-    resp <- db_sql_exec_poll_for_success(
-      resp$statement_id,
-      interval = 0.1,
-      show_progress = FALSE,
-      host = host,
-      token = token
-    )
-  }
-
-  # Check for query failure
-  if (resp$status$state %in% c("FAILED", "CLOSED", "CANCELED")) {
-    db_sql_abort(resp$status)
-  }
-
-  resp
+  db_sql_exec_poll_for_success(
+    resp$statement_id, interval = 0.1, show_progress = show_progress,
+    host = host, token = token, resp = resp
+  )
 }
 
 #' Create Empty R Vector from Databricks SQL Type

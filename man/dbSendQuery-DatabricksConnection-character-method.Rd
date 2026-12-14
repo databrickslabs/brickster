@@ -38,6 +38,7 @@ Other DBI Methods:
 \code{\link{dbConnect,DatabricksDriver-method}},
 \code{\link{dbExecute,DatabricksConnection,character-method}},
 \code{\link{dbGetQuery,DatabricksConnection,character-method}},
+\code{\link{dbGetRowsAffected,DatabricksResult-method}},
 \code{\link{dbSendStatement,DatabricksConnection,character-method}}
 }
 \concept{DBI Methods}

@@ -55,7 +55,7 @@ truncated due to the byte limit, then \code{truncated} in the response is set to
 true. When using \code{EXTERNAL_LINKS} disposition, a default byte_limit of
 100 GiB is applied if \code{byte_limit} is not explicitly set.}
 
-\item{wait_timeout}{Initial wait timeout (default "30s")}
+\item{wait_timeout}{Initial wait timeout (default "0s")}
 
 \item{disposition}{One of \code{"INLINE"} (default) or \code{"EXTERNAL_LINKS"}. See
 \href{https://docs.databricks.com/api/workspace/statementexecution/executestatement}{docs}

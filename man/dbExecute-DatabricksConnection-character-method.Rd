@@ -19,7 +19,9 @@ supplied list replaces all connection tags for this statement only;
 \code{NULL} or \code{list()} omits tags for this statement.}
 }
 \value{
-Number of rows in result set (from metadata, without loading data)
+The number of affected rows when reported, or \code{-1} if the
+summary cannot be retrieved. For other statements, the number of rows in
+the result set, including zero for a statement without a result.
 }
 \description{
 Execute statement on Databricks
@@ -28,6 +30,7 @@ Execute statement on Databricks
 Other DBI Methods:
 \code{\link{dbConnect,DatabricksDriver-method}},
 \code{\link{dbGetQuery,DatabricksConnection,character-method}},
+\code{\link{dbGetRowsAffected,DatabricksResult-method}},
 \code{\link{dbSendQuery,DatabricksConnection,character-method}},
 \code{\link{dbSendStatement,DatabricksConnection,character-method}}
 }

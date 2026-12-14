@@ -12,8 +12,18 @@
 \item{...}{Additional arguments (ignored)}
 }
 \value{
--1 (not applicable for SELECT queries)
+The affected row count reported by the warehouse, zero for
+statements without a result, or \code{-1} for a query or unknown count.
 }
 \description{
 Get number of rows affected (not applicable for SELECT)
 }
+\seealso{
+Other DBI Methods:
+\code{\link{dbConnect,DatabricksDriver-method}},
+\code{\link{dbExecute,DatabricksConnection,character-method}},
+\code{\link{dbGetQuery,DatabricksConnection,character-method}},
+\code{\link{dbSendQuery,DatabricksConnection,character-method}},
+\code{\link{dbSendStatement,DatabricksConnection,character-method}}
+}
+\concept{DBI Methods}

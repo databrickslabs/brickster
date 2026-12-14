@@ -64,7 +64,7 @@ for details.}
 See \href{https://docs.databricks.com/api/workspace/statementexecution/executestatement}{docs}
 for details.}
 
-\item{wait_timeout}{String, default is \code{"10s"}. The time in seconds the call
+\item{wait_timeout}{String, default is \code{"0s"}. The time in seconds the call
 will wait for the statement's result set as \code{Ns}, where \code{N} can be set to
 \code{0} or to a value between \code{5} and \code{50}.
 When set to \verb{0s}, the statement will execute in asynchronous mode and the
@@ -121,7 +121,7 @@ Refer to the
 for detailed material on interaction of the various parameters and general recommendations
 }
 \seealso{
-Other SQL Execution APIs: 
+Other SQL Execution APIs:
 \code{\link{db_sql_exec_cancel}()},
 \code{\link{db_sql_exec_result}()},
 \code{\link{db_sql_exec_status}()},
