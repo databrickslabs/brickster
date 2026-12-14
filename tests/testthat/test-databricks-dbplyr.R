@@ -309,7 +309,7 @@ test_that("cumprod matches R for grouped warehouse data and propagates NULLs", {
 
     source <- dbplyr::sql(paste0(
       "SELECT g, id, t, CAST(x AS ", sql_type, ") AS x FROM VALUES ",
-      db_generate_typed_values_sql(con, data),
+      db_generate_typed_values_sql(data),
       " AS input(g, id, t, x)"
     ))
     result <- dplyr::tbl(con, source) |>

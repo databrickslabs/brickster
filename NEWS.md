@@ -1,5 +1,8 @@
 # brickster (development version)
 
+-   `dbWriteTable()` validates `field.types` before staging data and prepares inline values before creating a table.
+-   `dbAppendTable()` and `dbWriteTable(overwrite = TRUE)` skip redundant existence checks.
+-   `dbCreateTable()` preserves field names containing spaces and other non-syntactic characters.
 -   `dbExistsTable()` now propagates permission errors and timeouts so `dbWriteTable()` stops before trying to create a table.
 -   DBI table methods now quote qualified table names consistently and escape embedded backticks.
 -   Errors for a profile missing from `.databrickscfg` now name the profile and no longer wrap the config file path in stray backticks.

@@ -229,15 +229,6 @@ copy_to.DatabricksConnection <- function(
   dplyr::tbl(dest, final_name)
 }
 
-#' Generate typed VALUES SQL for temporary views (helper)
-#' @param con DatabricksConnection object
-#' @param data Data frame
-#' @returns SQL VALUES clause
-#' @keywords internal
-db_generate_typed_values_sql_for_view <- function(con, data) {
-  db_generate_typed_values_sql(con, data)
-}
-
 # Slightly modified version of sparklyr/R/dplyr_sql_translation.R (thank you!)
 #' @importFrom dbplyr build_sql
 #' @importFrom dbplyr win_over

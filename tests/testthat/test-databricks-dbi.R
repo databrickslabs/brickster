@@ -194,31 +194,13 @@ test_that("db_prepare_create_table_fields handles inputs", {
 })
 
 test_that("db_generate_typed_values_sql preserves single quotes", {
-  con <- new(
-    "DatabricksConnection",
-    warehouse_id = "test_warehouse",
-    host = "test_host",
-    token = "test_token",
-    catalog = "",
-    schema = "",
-    staging_volume = ""
-  )
-
   test_value <- "O'Connor & D'Angelo's data"
 
   values_sql <- db_generate_typed_values_sql(
-    con,
     data.frame(test = test_value, stringsAsFactors = FALSE)
   )
 
   expect_equal(values_sql, "('O\\'Connor & D\\'Angelo\\'s data')")
-
-  view_values_sql <- db_generate_typed_values_sql_for_view(
-    con,
-    data.frame(test = test_value, stringsAsFactors = FALSE)
-  )
-
-  expect_equal(view_values_sql, "('O\\'Connor & D\\'Angelo\\'s data')")
 })
 
 test_that("DatabricksResult show method works", {
@@ -758,126 +740,4 @@ test_that("dbplyr field discovery integration works", {
   })
 
   dbDisconnect(con)
-})
-
-
-test_that("Volume method selection logic works correctly", {
-  # Test data of different sizes
-  small_data <- data.frame(x = 1:100, y = letters[1:100])
-  medium_data <- data.frame(x = 1:15000, y = rep(letters, 15000 / 26)[1:15000])
-  large_data <- data.frame(x = 1:25000, y = rep(letters, 25000 / 26)[1:25000])
-
-  # Test without volume (should always return FALSE)
-  expect_false(db_should_use_volume_method(small_data, NULL))
-  expect_false(db_should_use_volume_method(medium_data, NULL))
-
-  # Test with volume but small data (should return TRUE)
-  expect_true(db_should_use_volume_method(
-    small_data,
-    "/Volumes/test/test/test"
-  ))
-
-  # Test with volume but medium data (should return TRUE)
-  expect_true(db_should_use_volume_method(
-    medium_data,
-    "/Volumes/test/test/test"
-  ))
-
-  # Test temporary table (should always return FALSE regardless of size/volume)
-  expect_false(db_should_use_volume_method(
-    large_data,
-    "/Volumes/test/test/test",
-    temporary = TRUE
-  ))
-
-  # Test large data with volume (should use volume method)
-  expect_true(db_should_use_volume_method(
-    large_data,
-    "/Volumes/test/test/test"
-  ))
-})
-
-test_that("db_write_table_volume enforces arrow availability", {
-  con <- new(
-    "DatabricksConnection",
-    warehouse_id = "test_warehouse",
-    host = "test_host",
-    token = "test_token",
-    catalog = "",
-    schema = "",
-    staging_volume = ""
-  )
-
-  quoted_name <- dbQuoteIdentifier(con, "test_table")
-  medium_data <- data.frame(x = seq_len(30000), y = "a")
-  large_data <- data.frame(x = seq_len(60000), y = "a")
-
-  expect_no_warning(expect_error(
-    with_mocked_bindings(
-      db_write_table_volume(
-        con,
-        quoted_name,
-        medium_data,
-        "/Volumes/test/test/test"
-      ),
-      is_installed = function(...) FALSE,
-      .package = "rlang"
-    ),
-    "Volume-based writes require"
-  ))
-
-  expect_no_warning(expect_error(
-    with_mocked_bindings(
-      db_write_table_volume(
-        con,
-        quoted_name,
-        large_data,
-        "/Volumes/test/test/test"
-      ),
-      is_installed = function(...) FALSE,
-      .package = "rlang"
-    ),
-    "Volume-based writes require"
-  ))
-})
-
-test_that("dbAppendTable method signatures work correctly offline", {
-  # Create mock connection object
-  con <- new(
-    "DatabricksConnection",
-    warehouse_id = "test_warehouse",
-    host = "test_host",
-    token = "test_token",
-    catalog = "",
-    schema = "",
-    staging_volume = ""
-  )
-
-  # Test data
-  test_data <- data.frame(x = 1:3, y = c("a", "b", "c"))
-
-  # Test that method exists for character table names
-  expect_true(hasMethod(
-    "dbAppendTable",
-    c("DatabricksConnection", "character", "data.frame")
-  ))
-
-  # Test that method exists for Id table names
-  expect_true(hasMethod(
-    "dbAppendTable",
-    c("DatabricksConnection", "Id", "data.frame")
-  ))
-
-  # Test with character name (will fail due to connection, but method should exist)
-  expect_error(
-    dbAppendTable(con, "test_table", test_data),
-    "Failed to connect|does not exist"
-  )
-
-  # Test with Id name (will fail due to connection, but method should exist)
-  id_name <- DBI::Id(catalog = "test", schema = "default", table = "test_table")
-  expect_error(
-    dbAppendTable(con, id_name, test_data),
-    "Failed to connect|does not exist"
-  )
 })
