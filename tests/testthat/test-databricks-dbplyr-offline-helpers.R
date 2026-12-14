@@ -116,6 +116,26 @@ test_that("db_collect uses connection query disposition and progress default", {
   expect_identical(out_override$v, c(1L, 2L, 3L))
 })
 
+test_that("db_collect limits downloads and warns only when there are more rows", {
+  con <- make_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$limits <- numeric()
+  local_mocked_bindings(
+    dbGetQuery = function(conn, statement, n, ...) {
+      state$limits <- c(state$limits, n)
+      data.frame(id = seq_len(min(3L, n)))
+    },
+    .package = "brickster"
+  )
+
+  expect_warning(out <- dbplyr::db_collect(con, "SELECT id FROM t", n = 2), "Only first 2")
+  expect_identical(out$id, 1:2)
+  expect_no_warning(dbplyr::db_collect(con, "SELECT id FROM t", n = 3))
+  expect_no_warning(dbplyr::db_collect(con, "SELECT id FROM t", n = 2, warn_incomplete = FALSE))
+  expect_identical(dbplyr::db_collect(con, "SELECT id FROM t", n = 0)$id, integer())
+  expect_identical(state$limits, c(3, 4, 2, 0))
+})
+
 test_that("sql_query_save validates connection", {
   con <- make_test_con()
 

@@ -1052,8 +1052,8 @@ test_that("query execution DBI methods dispatch expected options", {
   expect_identical(state$query_calls[[1]]$format, "ARROW_STREAM")
   expect_identical(state$exec_calls[[1]]$disposition, "EXTERNAL_LINKS")
   expect_identical(state$exec_calls[[1]]$wait_timeout, "10s")
-  expect_identical(state$query_calls[[2]]$disposition, "INLINE")
-  expect_false(state$query_calls[[2]]$show_progress)
+  expect_identical(state$query_calls[[2]]$disposition, "EXTERNAL_LINKS")
+  expect_true(state$query_calls[[2]]$show_progress)
   expect_identical(state$query_calls[[3]]$disposition, "EXTERNAL_LINKS")
 
   con_inline <- make_dbi_test_con(disposition = "INLINE")
@@ -1085,6 +1085,7 @@ test_that("dbSendStatement returns a completed result after a pending write", {
   expect_equal(dbGetRowCount(res), 0)
   expect_equal(nrow(dbFetch(res)), 0L)
   expect_invisible(dbClearResult(res))
+  expect_false(dbIsValid(res))
 })
 
 test_that("dbSendStatement propagates errors that arrive after submission", {
@@ -1196,10 +1197,10 @@ test_that("dbFetch processes inline results from dbSendQuery", {
             list(name = "id", type_name = "INT")
           ))
         ),
-        result = list(data_array = list(list(1L), list(2L)))
+        result = list(data_array = list(list("1"), list("2")))
       )
     },
-    db_sql_fetch_results_fast = function(...) {
+    db_sql_fetch_external = function(...) {
       stop("external result fetcher should not be called")
     },
     .package = "brickster"
@@ -1208,7 +1209,7 @@ test_that("dbFetch processes inline results from dbSendQuery", {
   out <- dbFetch(res)
 
   expect_s3_class(out, "tbl_df")
-  expect_identical(out$id, c(1L, 2L))
+  expect_identical(out$id, c("1", "2"))
 })
 
 purrr::walk(c("JSON_ARRAY", "ARROW_STREAM"), function(format) {
@@ -1234,7 +1235,8 @@ purrr::walk(c("JSON_ARRAY", "ARROW_STREAM"), function(format) {
       .package = "brickster"
     )
 
-    expect_identical(dbFetch(res), tibble::tibble(id = integer(), label = character()))
+    id <- if (format == "JSON_ARRAY") character() else integer()
+    expect_identical(dbFetch(res), tibble::tibble(id = id, label = character()))
   })
 })
 
@@ -1280,10 +1282,230 @@ purrr::walk(c("get", "fetch", "fetch-limited"), function(method) {
     expect_identical(out$id, as.character(seq_len(expected_rows) - 1L))
     expect_identical(
       out$label,
-      list(NULL, NULL, "two", "three", NULL, "five")[seq_len(expected_rows)]
+      c(NA, NA, "two", "three", NA, "five")[seq_len(expected_rows)]
     )
     expect_identical(state$chunks, if (method == "fetch-limited") 1L else c(1L, 2L))
   })
+})
+
+test_that("dbGetQuery forwards n and honors the stricter of two row limits", {
+  con <- make_dbi_test_con(disposition = "INLINE", show_progress = FALSE)
+  response <- make_inline_test_result()$response
+  state <- new.env(parent = emptyenv())
+  state$limits <- numeric()
+  local_mocked_bindings(
+    db_perform_request = function(req, ...) {
+      expect_identical(req$method, "POST")
+      state$limits <- c(state$limits, req$body$data$row_limit)
+      response
+    },
+    .package = "brickster"
+  )
+
+  expect_identical(dbGetQuery(con, "SELECT * FROM t", n = 0), tibble::tibble(id = character(), label = character()))
+  expect_identical(dbGetQuery(con, "SELECT * FROM t", n = 2)$id, c("0", "1"))
+  expect_identical(dbGetQuery(con, "SELECT * FROM t", n = 2, row_limit = 1)$id, "0")
+  expect_error(dbGetQuery(con, "SELECT * FROM t", n = -2), "whole number")
+  expect_error(dbGetQuery(con, "SELECT * FROM t", n = NA), "whole number")
+  expect_error(dbGetQuery(con, "SELECT * FROM t", n = 1, row_limit = c(1, 2)), "row_limit")
+  expect_error(dbGetQuery(con, NA_character_), "statement")
+  expect_equal(state$limits, c(1, 2, 1))
+})
+
+test_that("dbColumnInfo waits once for metadata without consuming rows", {
+  con <- make_dbi_test_con(disposition = "INLINE", show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$polls <- 0L
+  local_mocked_bindings(Sys.sleep = function(...) NULL, .package = "base")
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) list(statement_id = "stmt-inline"),
+    db_sql_exec_status = function(...) {
+      state$polls <- state$polls + 1L
+      if (state$polls == 1L) return(list(status = list(state = "RUNNING")))
+      make_inline_test_result()$response
+    },
+    .package = "brickster"
+  )
+  res <- dbSendQuery(con, "SELECT id, label FROM t")
+  info <- dbColumnInfo(res)
+  expect_identical(info$name, c("id", "label"))
+  expect_identical(info$type, c("LONG", "STRING"))
+  expect_identical(dbColumnInfo(res), info)
+  expect_equal(dbGetRowCount(res), 0)
+  expect_identical(dbFetch(res, 1)$id, "0")
+  expect_identical(state$polls, 2L)
+})
+
+test_that("INLINE pages bind across SQL nulls without losing numeric precision", {
+  fixture <- make_inline_test_result()
+  fixture$response$result$data_array[[1L]][[1L]] <- "9223372036854775807"
+  fixture$response$result$data_array[[2L]][[1L]] <- "-2147483648"
+  con <- make_dbi_test_con(disposition = "INLINE", show_progress = FALSE)
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) list(statement_id = "stmt-inline"),
+    db_sql_exec_status = function(...) fixture$response,
+    db_perform_request = function(req, ...) {
+      index <- as.integer(sub(".*/chunks/", "", req$url))
+      fixture$chunks[[index + 1L]]
+    },
+    .package = "brickster"
+  )
+
+  res <- dbSendQuery(con, "SELECT * FROM t")
+  pages <- purrr::map(c(0, 2, 2, 2, 2), function(n) dbFetch(res, n))
+  expect_identical(pages[[1L]], pages[[5L]])
+  expect_identical(pages[[2L]]$label, rep(NA_character_, 2))
+  rows <- purrr::list_rbind(pages)
+  expect_identical(rows$id, c("9223372036854775807", "-2147483648", "2", "3", "4", "5"))
+  expect_identical(rows$label, c(NA, NA, "two", "three", NA, "five"))
+  expect_equal(dbGetRowCount(res), 6)
+  expect_true(dbHasCompleted(res))
+})
+
+test_that("partial INLINE fetches advance independently and reuse unread rows", {
+  fixture <- make_inline_test_result()
+  con <- make_dbi_test_con(disposition = "INLINE", show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$chunks <- integer()
+  state$polls <- 0L
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) list(statement_id = "stmt-inline"),
+    db_sql_exec_status = function(...) {
+      state$polls <- state$polls + 1L
+      fixture$response
+    },
+    db_perform_request = function(req, ...) {
+      index <- as.integer(sub(".*/chunks/", "", req$url))
+      state$chunks <- c(state$chunks, index)
+      fixture$chunks[[index + 1L]]
+    },
+    .package = "brickster"
+  )
+
+  res <- dbSendQuery(con, "SELECT * FROM t")
+  other <- dbSendQuery(con, "SELECT * FROM t")
+  expect_false(dbHasCompleted(res))
+  expect_identical(dbFetch(res, 0), tibble::tibble(id = character(), label = character()))
+  expect_equal(dbGetRowCount(res), 0)
+  expect_identical(dbFetch(res, 3)$id, c("0", "1", "2"))
+  expect_false(dbHasCompleted(res))
+  expect_equal(dbGetRowCount(res), 3)
+  expect_identical(dbFetch(other, 1)$id, "0")
+  expect_identical(dbFetch(res, 1)$id, "3")
+  expect_identical(state$chunks, 1L)
+  last <- dbFetch(res)
+  expect_identical(last$id, c("4", "5"))
+  expect_true(dbHasCompleted(res))
+  expect_equal(dbGetRowCount(res), 6)
+  expect_identical(dbFetch(res), last[0, ])
+  expect_identical(dbColumnInfo(res)$name, c("id", "label"))
+  expect_identical(state$chunks, 1:2)
+  expect_false(dbHasCompleted(other))
+  expect_true(dbIsValid(other))
+  expect_invisible(dbClearResult(other))
+  expect_false(dbIsValid(other))
+  purrr::walk(list(dbFetch, dbColumnInfo, dbGetRowCount, dbGetStatement,
+                   dbGetRowsAffected, dbHasCompleted), function(method) {
+    expect_error(method(other), "cleared")
+  })
+  expect_output(show(other), "cleared")
+  expect_warning(dbClearResult(other), "already been cleared")
+  expect_identical(state$polls, 2L)
+})
+
+purrr::walk(c("complete", "absent", "partial"), function(metadata) {
+  test_that(paste("external fetches reuse chunks with", metadata, "offsets"), {
+    response <- make_external_test_result()
+    if (metadata == "absent") {
+      response$manifest$chunks <- NULL
+    } else if (metadata == "partial") {
+      response$manifest$chunks[[2]]$row_offset <- NULL
+    }
+    con <- make_dbi_test_con(show_progress = FALSE)
+    state <- new.env(parent = emptyenv())
+    state$downloads <- integer()
+    perform <- function(req, ...) {
+      if (startsWith(req$url, "https://files.test/")) {
+        state$downloads <- c(state$downloads, as.integer(fs::path_file(req$url)))
+      }
+      external_chunk_response(req)
+    }
+    local_mocked_bindings(
+      db_sql_exec_query = function(...) list(statement_id = response$statement_id),
+      db_sql_exec_status = function(...) response,
+      .package = "brickster"
+    )
+    local_mocked_bindings(
+      req_perform = perform,
+      req_perform_parallel = function(reqs, ...) purrr::map(reqs, perform),
+      .package = "httr2"
+    )
+    res <- dbSendQuery(con, "SELECT id FROM t")
+    expect_identical(dbFetch(res, 0), tibble::tibble(id = integer()))
+    expect_length(state$downloads, 0L)
+    expect_identical(dbFetch(res, 1)$id, 0L)
+    expect_identical(state$downloads, 0L)
+    expect_identical(dbFetch(res, 2)$id, 1:2)
+    expect_identical(state$downloads, 0:1)
+    expect_identical(dbFetch(res, 1)$id, 3L)
+    expect_identical(state$downloads, 0:1)
+    expect_identical(dbFetch(res, NA)$id, 4:5)
+    expect_identical(state$downloads, 0:2)
+    expect_true(dbHasCompleted(res))
+    expect_equal(dbGetRowCount(res), 6)
+  })
+})
+
+test_that("a failed external download keeps the last unread rows for a retry", {
+  response <- make_external_test_result()
+  response$manifest$chunks <- NULL
+  state <- new.env(parent = emptyenv())
+  state$fail <- FALSE
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) list(statement_id = response$statement_id),
+    db_sql_exec_status = function(...) response,
+    db_sql_fetch_external = function(resp, indices, ...) {
+      if (state$fail) stop("download interrupted")
+      purrr::map(indices, ipc_response)
+    },
+    .package = "brickster"
+  )
+  res <- dbSendQuery(make_dbi_test_con(show_progress = FALSE), "SELECT id FROM t")
+  expect_identical(dbFetch(res, 1)$id, 0L)
+  state$fail <- TRUE
+  expect_error(dbFetch(res, 2), "download interrupted")
+  expect_equal(dbGetRowCount(res), 1)
+  state$fail <- FALSE
+  expect_identical(dbFetch(res, 4)$id, 1:4)
+  expect_identical(dbFetch(res)$id, 5L)
+  expect_true(dbHasCompleted(res))
+})
+
+test_that("a failed fetch can be retried without losing or repeating rows", {
+  fixture <- make_inline_test_result()
+  con <- make_dbi_test_con(disposition = "INLINE", show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$fail <- TRUE
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) list(statement_id = "stmt-inline"),
+    db_sql_exec_status = function(...) fixture$response,
+    db_perform_request = function(req, ...) {
+      if (state$fail) stop("fetch interrupted")
+      index <- as.integer(sub(".*/chunks/", "", req$url))
+      fixture$chunks[[index + 1L]]
+    },
+    .package = "brickster"
+  )
+  res <- dbSendQuery(con, "SELECT * FROM t")
+  purrr::walk(list(-2, 1.5, "2", c(1, 2), NaN), function(n) {
+    expect_error(dbFetch(res, n), "whole number")
+  })
+  expect_identical(dbFetch(res, 1)$id, "0")
+  expect_error(dbFetch(res, 2), "fetch interrupted")
+  expect_equal(dbGetRowCount(res), 1)
+  state$fail <- FALSE
+  expect_identical(dbFetch(res, Inf)$id, as.character(1:5))
+  expect_true(dbHasCompleted(res))
 })
 
 test_that("volume-method selection warns/errors at size thresholds", {

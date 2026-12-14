@@ -2,7 +2,7 @@
 % Please edit documentation in R/databricks-dbi.R
 \name{dbHasCompleted,DatabricksResult-method}
 \alias{dbHasCompleted,DatabricksResult-method}
-\title{Check if query has completed}
+\title{Check if a result has unread rows}
 \usage{
 \S4method{dbHasCompleted}{DatabricksResult}(res, ...)
 }
@@ -12,8 +12,24 @@
 \item{...}{Additional arguments (ignored)}
 }
 \value{
-\code{TRUE} if query is complete, \code{FALSE} otherwise
+\code{TRUE} for statements or when all result rows have been fetched.
 }
 \description{
-Check if query has completed
+Check if a result has unread rows
 }
+\seealso{
+Other DBI Methods:
+\code{\link{dbClearResult,DatabricksResult-method}},
+\code{\link{dbColumnInfo,DatabricksResult-method}},
+\code{\link{dbConnect,DatabricksDriver-method}},
+\code{\link{dbExecute,DatabricksConnection,character-method}},
+\code{\link{dbFetch,DatabricksResult-method}},
+\code{\link{dbGetQuery,DatabricksConnection,character-method}},
+\code{\link{dbGetRowCount,DatabricksResult-method}},
+\code{\link{dbGetRowsAffected,DatabricksResult-method}},
+\code{\link{dbGetStatement,DatabricksResult-method}},
+\code{\link{dbIsValid,DatabricksResult-method}},
+\code{\link{dbSendQuery,DatabricksConnection,character-method}},
+\code{\link{dbSendStatement,DatabricksConnection,character-method}}
+}
+\concept{DBI Methods}

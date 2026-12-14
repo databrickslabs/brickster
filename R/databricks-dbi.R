@@ -4,7 +4,7 @@
 #' This file implements a standard DBI interface for Databricks SQL warehouses,
 #' built on top of the existing `db_sql_query()` infrastructure.
 #'
-#' @importFrom methods new setClass setMethod
+#' @importFrom methods callNextMethod new setClass setClassUnion setMethod
 #' @import DBI
 #' @name databricks-dbi
 NULL
@@ -38,6 +38,9 @@ setClass(
 )
 
 #' DBI Result for Databricks
+#'
+#' Use [DBI::dbGetRowCount()] and [DBI::dbHasCompleted()] for current fetch
+#' progress. The `rows_fetched` and `completed` slots hold the initial values.
 #' @export
 setClass(
   "DatabricksResult",
@@ -47,9 +50,21 @@ setClass(
     statement = "character",
     connection = "DatabricksConnection",
     completed = "logical",
-    rows_fetched = "numeric"
-  )
+    rows_fetched = "numeric",
+    cursor = "environment"
+  ),
+  prototype = list(completed = FALSE, rows_fetched = 0)
 )
+
+# S4 slot assignments in dbFetch() are local to the call. Keep mutable
+# state per result, preserving the existing slots as initialization values.
+setMethod("initialize", "DatabricksResult", function(.Object, ...) {
+  .Object <- callNextMethod()
+  .Object@cursor <- new.env(parent = emptyenv())
+  .Object@cursor$completed <- .Object@completed
+  .Object@cursor$rows_fetched <- .Object@rows_fetched
+  .Object
+})
 
 # Driver Methods ---------------------------------------------------------------
 
@@ -161,7 +176,7 @@ setMethod(
     # Validate connection by testing a simple query
     tryCatch(
       {
-        test_result <- db_sql_query(
+        db_sql_query(
           warehouse_id = warehouse_id,
           statement = "SELECT 1 as test_connection",
           query_tags = query_tags,
@@ -294,9 +309,7 @@ setMethod(
       "DatabricksResult",
       statement_id = resp$statement_id,
       statement = statement,
-      connection = conn,
-      completed = FALSE,
-      rows_fetched = 0
+      connection = conn
     )
   }
 )
@@ -310,8 +323,13 @@ setMethod(
 #' @param show_progress If `TRUE`, show progress updates during query execution.
 #'   Defaults to the connection's `show_progress` setting.
 #' @param ... Additional arguments passed to underlying query execution
+#' @param n Maximum number of rows to return. Use `0` for the schema, or
+#'   `-1` or `Inf` for all rows. If `row_limit` is also set, the smaller limit applies.
 #' @inheritParams dbSendQuery,DatabricksConnection,character-method
-#' @returns A data.frame with query results
+#' @inheritParams db_sql_exec_query
+#' @returns A data frame with up to `n` rows. `INLINE` results contain character
+#'   columns with `NA_character_` for SQL nulls. Use `EXTERNAL_LINKS` to
+#'   retrieve typed columns.
 #' @family DBI Methods
 #' @export
 setMethod(
@@ -323,23 +341,24 @@ setMethod(
     disposition = conn@disposition,
     show_progress = conn@show_progress,
     ...,
-    query_tags = conn@query_tags
+    query_tags = conn@query_tags,
+    n = -1,
+    row_limit = NULL
   ) {
+    db_assert_statement(statement)
+    n <- db_validate_fetch_size(n)
+    if (n >= 0 && is.finite(n)) {
+      db_assert_row_limit(row_limit)
+      row_limit <- min(n, row_limit %||% Inf)
+    }
     disposition <- match.arg(disposition, c("EXTERNAL_LINKS", "INLINE"))
     db_assert_show_progress(show_progress)
 
-    # Detect schema discovery queries (LIMIT 0) and optimize them
-    if (endsWith(trimws(statement), "LIMIT 0")) {
-      # Force INLINE disposition and disable progress for schema queries
-      disposition <- "INLINE"
-      show_progress <- FALSE
-    }
-
-    # Use unified db_sql_query function
     db_sql_query(
       warehouse_id = conn@warehouse_id,
       statement = statement,
       query_tags = query_tags,
+      row_limit = row_limit,
       catalog = if (nzchar(conn@catalog)) conn@catalog else NULL,
       schema = if (nzchar(conn@schema)) conn@schema else NULL,
       return_arrow = FALSE,
@@ -418,15 +437,50 @@ db_execute_statement <- function(conn, statement, disposition, query_tags = conn
 
 # Result Methods ---------------------------------------------------------------
 
+db_assert_valid_result <- function(res) {
+  if (!dbIsValid(res)) {
+    cli::cli_abort("This result has been cleared. Send the query again to obtain a new result.")
+  }
+}
+
+db_validate_fetch_size <- function(n, allow_na = FALSE) {
+  if (allow_na && length(n) == 1L && (is.numeric(n) || is.logical(n)) && is.na(n) && !is.nan(n)) {
+    return(-1)
+  }
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || n < -1 || n != trunc(n)) {
+    cli::cli_abort("{.arg n} must be a non-negative whole number, -1 or Inf.")
+  }
+  n
+}
+
+db_result_cursor <- function(res, show_progress = FALSE) {
+  db_assert_valid_result(res)
+  cursor <- res@cursor
+  if (!cursor$completed && is.null(cursor$response)) {
+    cursor$response <- db_sql_exec_poll_for_success(
+      statement_id = res@statement_id,
+      show_progress = show_progress,
+      host = res@connection@host,
+      token = res@connection@token
+    )
+    cursor$schema <- cursor$response$manifest$schema
+  }
+  cursor
+}
+
 #' Fetch results from Databricks query
-#' @details INLINE results are fetched across chunks until `n` rows are
-#'   available, or all result chunks have been fetched when `n = -1`.
+#' @details Each fetch resumes at the first unread row. Fetching zero rows
+#'   returns the schema without advancing the result. After the final row,
+#'   further fetches return an empty data frame with the same columns.
 #' @param res A DatabricksResult object
-#' @param n Maximum number of rows to fetch (-1 for all rows)
+#' @param n Maximum number of rows to fetch. Use `-1`, `Inf` or `NA` for
+#'   all remaining rows.
 #' @param show_progress If `TRUE`, show progress updates during result fetching.
 #'   Defaults to the connection's `show_progress` setting.
 #' @param ... Additional arguments (ignored)
-#' @returns A data.frame with query results
+#' @returns A data frame with up to `n` rows. `INLINE` columns contain text
+#'   with `NA_character_` for SQL nulls.
+#' @family DBI Methods
 #' @export
 setMethod("dbFetch", "DatabricksResult", function(
   res,
@@ -435,66 +489,72 @@ setMethod("dbFetch", "DatabricksResult", function(
   ...
 ) {
   db_assert_show_progress(show_progress)
-
-  if (res@completed) {
-    # Return empty data frame if already completed
-    return(data.frame())
+  n <- db_validate_fetch_size(n, allow_na = TRUE)
+  cursor <- db_result_cursor(res, show_progress)
+  if (cursor$completed) {
+    return(cursor$empty %||% data.frame())
   }
 
-  status <- db_sql_exec_poll_for_success(
-    statement_id = res@statement_id,
-    show_progress = show_progress,
-    host = res@connection@host,
-    token = res@connection@token
-  )
-
+  conn <- res@connection
   results <- db_sql_fetch_results(
-    resp = status,
-    return_arrow = FALSE,
-    max_active_connections = res@connection@max_active_connections,
-    fetch_timeout = res@connection@fetch_timeout,
-    row_limit = if (n > 0) n else NULL,
-    host = res@connection@host,
-    token = res@connection@token,
-    show_progress = show_progress
+    resp = cursor$response,
+    max_active_connections = conn@max_active_connections,
+    fetch_timeout = conn@fetch_timeout,
+    row_limit = if (n >= 0) n else NULL,
+    host = conn@host,
+    token = conn@token,
+    show_progress = show_progress,
+    cursor = cursor
   )
 
-  # Mark as completed and update rows fetched
-  res@completed <- TRUE
-  res@rows_fetched <- nrow(results)
-
+  cursor$rows_fetched <- cursor$rows_fetched + nrow(results)
+  cursor$completed <- cursor$rows_fetched >= cursor$response$manifest$total_row_count
+  if (cursor$completed) {
+    cursor$empty <- results[0, , drop = FALSE]
+    cursor$response <- NULL
+    cursor$buffer <- NULL
+  }
   results
 })
 
-#' Check if query has completed
+#' Check if a result has unread rows
 #' @param res A DatabricksResult object
 #' @param ... Additional arguments (ignored)
-#' @returns `TRUE` if query is complete, `FALSE` otherwise
+#' @returns `TRUE` for statements or when all result rows have been fetched.
+#' @family DBI Methods
 #' @export
 setMethod("dbHasCompleted", "DatabricksResult", function(res, ...) {
-  if (res@completed) {
-    return(TRUE)
-  }
+  db_assert_valid_result(res)
+  res@cursor$completed
+})
 
-  # Check current status
-  status <- db_sql_exec_status(
-    statement_id = res@statement_id,
-    host = res@connection@host,
-    token = res@connection@token
-  )
-
-  status$status$state %in% c("SUCCEEDED", "FAILED", "CANCELED", "CLOSED")
+#' Check if a result is valid
+#' @param dbObj A DatabricksResult object
+#' @param ... Additional arguments (ignored)
+#' @returns `FALSE` after [DBI::dbClearResult()], otherwise `TRUE`.
+#' @family DBI Methods
+#' @export
+setMethod("dbIsValid", "DatabricksResult", function(dbObj, ...) {
+  !isTRUE(dbObj@cursor$cleared)
 })
 
 #' Clear result set
 #' @param res A DatabricksResult object
 #' @param ... Additional arguments (ignored)
 #' @returns `TRUE` (invisibly)
+#' @family DBI Methods
 #' @export
 setMethod("dbClearResult", "DatabricksResult", function(res, ...) {
-  # Databricks automatically cleans up after a period of time
-  # Mark as completed to prevent reuse
-  res@completed <- TRUE
+  cursor <- res@cursor
+  if (isTRUE(cursor$cleared)) {
+    cli::cli_warn("This result has already been cleared.")
+  }
+  cursor$response <- NULL
+  cursor$buffer <- NULL
+  cursor$schema <- NULL
+  cursor$empty <- NULL
+  cursor$completed <- TRUE
+  cursor$cleared <- TRUE
   invisible(TRUE)
 })
 
@@ -502,8 +562,10 @@ setMethod("dbClearResult", "DatabricksResult", function(res, ...) {
 #' @param res A DatabricksResult object
 #' @param ... Additional arguments (ignored)
 #' @returns The SQL statement as character
+#' @family DBI Methods
 #' @export
 setMethod("dbGetStatement", "DatabricksResult", function(res, ...) {
+  db_assert_valid_result(res)
   res@statement
 })
 
@@ -511,43 +573,37 @@ setMethod("dbGetStatement", "DatabricksResult", function(res, ...) {
 #' @param res A DatabricksResult object
 #' @param ... Additional arguments (ignored)
 #' @returns Number of rows fetched so far
+#' @family DBI Methods
 #' @export
 setMethod("dbGetRowCount", "DatabricksResult", function(res, ...) {
-  res@rows_fetched
+  db_assert_valid_result(res)
+  res@cursor$rows_fetched
 })
 
-#' Get number of rows affected (not applicable for SELECT)
+#' Get number of rows affected
 #' @param res A DatabricksResult object
 #' @param ... Additional arguments (ignored)
-#' @returns -1 (not applicable for SELECT queries)
+#' @returns `-1` because this driver does not track the affected row count.
+#' @family DBI Methods
 #' @export
 setMethod("dbGetRowsAffected", "DatabricksResult", function(res, ...) {
-  # For SELECT queries, return -1 (no rows affected)
+  db_assert_valid_result(res)
   -1
 })
 
 #' Get column information from result
+#' @details Waits for the query to finish without consuming any result rows.
 #' @param res A DatabricksResult object
 #' @param ... Additional arguments (ignored)
 #' @returns A data.frame with column names and types
+#' @family DBI Methods
 #' @export
 setMethod("dbColumnInfo", "DatabricksResult", function(res, ...) {
-  # Get column info from the result metadata
-  status <- db_sql_exec_status(
-    statement_id = res@statement_id,
-    host = res@connection@host,
-    token = res@connection@token
+  columns <- db_result_cursor(res)$schema$columns
+  tibble::tibble(
+    name = purrr::map_chr(columns, "name"),
+    type = purrr::map_chr(columns, "type_name")
   )
-
-  if (status$status$state == "SUCCEEDED" && !is.null(status$manifest$schema)) {
-    schema <- status$manifest$schema
-    tibble::tibble(
-      name = purrr::map_chr(schema$columns, "name"),
-      type = purrr::map_chr(schema$columns, "type_name")
-    )
-  } else {
-    tibble::tibble(name = character(0), type = character(0))
-  }
 })
 
 #' Show method for DatabricksResult
@@ -555,6 +611,9 @@ setMethod("dbColumnInfo", "DatabricksResult", function(res, ...) {
 #' @export
 setMethod("show", "DatabricksResult", function(object) {
   cat("<DatabricksResult>\n")
+  if (!dbIsValid(object)) {
+    return(cat("  Result cleared\n"))
+  }
   cat(
     "  Statement:",
     substr(object@statement, 1, 50),
@@ -562,8 +621,8 @@ setMethod("show", "DatabricksResult", function(object) {
     "\n"
   )
   cat("  Statement ID:", object@statement_id, "\n")
-  cat("  Completed:", object@completed, "\n")
-  cat("  Rows fetched:", object@rows_fetched, "\n")
+  cat("  Completed:", dbHasCompleted(object), "\n")
+  cat("  Rows fetched:", dbGetRowCount(object), "\n")
 })
 
 # Table and Database Metadata Methods -----------------------------------------
@@ -894,20 +953,7 @@ setMethod(
 
     # DESCRIBE TABLE also returns partition and clustering rows
     sql <- paste0("SELECT * FROM ", quoted_name, " LIMIT 0")
-    result <- db_sql_query(
-      warehouse_id = conn@warehouse_id,
-      statement = sql,
-      query_tags = conn@query_tags,
-      catalog = if (nzchar(conn@catalog)) conn@catalog else NULL,
-      schema = if (nzchar(conn@schema)) conn@schema else NULL,
-      return_arrow = FALSE,
-      disposition = "INLINE",
-      max_active_connections = conn@max_active_connections,
-      fetch_timeout = conn@fetch_timeout,
-      host = conn@host,
-      token = conn@token,
-      show_progress = FALSE
-    )
+    result <- dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE)
 
     names(result)
   }
@@ -972,7 +1018,7 @@ db_assert_valid_conn <- function(conn) {
 #' Assert that a statement is provided
 #' @keywords internal
 db_assert_statement <- function(statement) {
-  if (missing(statement) || is.null(statement) || !nzchar(trimws(statement))) {
+  if (missing(statement) || !rlang::is_string(statement) || !nzchar(trimws(statement))) {
     cli::cli_abort("{.arg statement} must be provided and non-empty")
   }
 }

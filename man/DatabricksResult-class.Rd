@@ -5,5 +5,6 @@
 \alias{DatabricksResult-class}
 \title{DBI Result for Databricks}
 \description{
-DBI Result for Databricks
+Use \code{\link[DBI:dbGetRowCount]{DBI::dbGetRowCount()}} and \code{\link[DBI:dbHasCompleted]{DBI::dbHasCompleted()}} for current fetch
+progress. The \code{rows_fetched} and \code{completed} slots hold the initial values.
 }

@@ -9,7 +9,8 @@
 \arguments{
 \item{res}{A DatabricksResult object}
 
-\item{n}{Maximum number of rows to fetch (-1 for all rows)}
+\item{n}{Maximum number of rows to fetch. Use \code{-1}, \code{Inf} or \code{NA} for
+all remaining rows.}
 
 \item{show_progress}{If \code{TRUE}, show progress updates during result fetching.
 Defaults to the connection's \code{show_progress} setting.}
@@ -17,12 +18,30 @@ Defaults to the connection's \code{show_progress} setting.}
 \item{...}{Additional arguments (ignored)}
 }
 \value{
-A data.frame with query results
+A data frame with up to \code{n} rows. \code{INLINE} columns contain text
+with \code{NA_character_} for SQL nulls.
 }
 \description{
 Fetch results from Databricks query
 }
 \details{
-INLINE results are fetched across chunks until \code{n} rows are
-available, or all result chunks have been fetched when \code{n = -1}.
+Each fetch resumes at the first unread row. Fetching zero rows
+returns the schema without advancing the result. After the final row,
+further fetches return an empty data frame with the same columns.
 }
+\seealso{
+Other DBI Methods:
+\code{\link{dbClearResult,DatabricksResult-method}},
+\code{\link{dbColumnInfo,DatabricksResult-method}},
+\code{\link{dbConnect,DatabricksDriver-method}},
+\code{\link{dbExecute,DatabricksConnection,character-method}},
+\code{\link{dbGetQuery,DatabricksConnection,character-method}},
+\code{\link{dbGetRowCount,DatabricksResult-method}},
+\code{\link{dbGetRowsAffected,DatabricksResult-method}},
+\code{\link{dbGetStatement,DatabricksResult-method}},
+\code{\link{dbHasCompleted,DatabricksResult-method}},
+\code{\link{dbIsValid,DatabricksResult-method}},
+\code{\link{dbSendQuery,DatabricksConnection,character-method}},
+\code{\link{dbSendStatement,DatabricksConnection,character-method}}
+}
+\concept{DBI Methods}

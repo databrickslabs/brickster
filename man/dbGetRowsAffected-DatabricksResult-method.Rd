@@ -2,7 +2,7 @@
 % Please edit documentation in R/databricks-dbi.R
 \name{dbGetRowsAffected,DatabricksResult-method}
 \alias{dbGetRowsAffected,DatabricksResult-method}
-\title{Get number of rows affected (not applicable for SELECT)}
+\title{Get number of rows affected}
 \usage{
 \S4method{dbGetRowsAffected}{DatabricksResult}(res, ...)
 }
@@ -12,8 +12,24 @@
 \item{...}{Additional arguments (ignored)}
 }
 \value{
--1 (not applicable for SELECT queries)
+\code{-1} because this driver does not track the affected row count.
 }
 \description{
-Get number of rows affected (not applicable for SELECT)
+Get number of rows affected
 }
+\seealso{
+Other DBI Methods:
+\code{\link{dbClearResult,DatabricksResult-method}},
+\code{\link{dbColumnInfo,DatabricksResult-method}},
+\code{\link{dbConnect,DatabricksDriver-method}},
+\code{\link{dbExecute,DatabricksConnection,character-method}},
+\code{\link{dbFetch,DatabricksResult-method}},
+\code{\link{dbGetQuery,DatabricksConnection,character-method}},
+\code{\link{dbGetRowCount,DatabricksResult-method}},
+\code{\link{dbGetStatement,DatabricksResult-method}},
+\code{\link{dbHasCompleted,DatabricksResult-method}},
+\code{\link{dbIsValid,DatabricksResult-method}},
+\code{\link{dbSendQuery,DatabricksConnection,character-method}},
+\code{\link{dbSendStatement,DatabricksConnection,character-method}}
+}
+\concept{DBI Methods}

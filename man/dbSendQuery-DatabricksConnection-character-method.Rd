@@ -35,9 +35,17 @@ Send query to Databricks (asynchronous)
 }
 \seealso{
 Other DBI Methods:
+\code{\link{dbClearResult,DatabricksResult-method}},
+\code{\link{dbColumnInfo,DatabricksResult-method}},
 \code{\link{dbConnect,DatabricksDriver-method}},
 \code{\link{dbExecute,DatabricksConnection,character-method}},
+\code{\link{dbFetch,DatabricksResult-method}},
 \code{\link{dbGetQuery,DatabricksConnection,character-method}},
+\code{\link{dbGetRowCount,DatabricksResult-method}},
+\code{\link{dbGetRowsAffected,DatabricksResult-method}},
+\code{\link{dbGetStatement,DatabricksResult-method}},
+\code{\link{dbHasCompleted,DatabricksResult-method}},
+\code{\link{dbIsValid,DatabricksResult-method}},
 \code{\link{dbSendStatement,DatabricksConnection,character-method}}
 }
 \concept{DBI Methods}

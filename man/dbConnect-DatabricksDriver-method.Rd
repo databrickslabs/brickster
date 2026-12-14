@@ -76,8 +76,16 @@ writes. They do not create a server-side SQL session.
 }
 \seealso{
 Other DBI Methods:
+\code{\link{dbClearResult,DatabricksResult-method}},
+\code{\link{dbColumnInfo,DatabricksResult-method}},
 \code{\link{dbExecute,DatabricksConnection,character-method}},
+\code{\link{dbFetch,DatabricksResult-method}},
 \code{\link{dbGetQuery,DatabricksConnection,character-method}},
+\code{\link{dbGetRowCount,DatabricksResult-method}},
+\code{\link{dbGetRowsAffected,DatabricksResult-method}},
+\code{\link{dbGetStatement,DatabricksResult-method}},
+\code{\link{dbHasCompleted,DatabricksResult-method}},
+\code{\link{dbIsValid,DatabricksResult-method}},
 \code{\link{dbSendQuery,DatabricksConnection,character-method}},
 \code{\link{dbSendStatement,DatabricksConnection,character-method}}
 }

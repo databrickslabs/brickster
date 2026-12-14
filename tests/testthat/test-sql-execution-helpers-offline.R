@@ -68,35 +68,50 @@ test_that("db_sql_query returns typed empty results from manifest schema", {
   expect_s3_class(out$created_at, "POSIXct")
 })
 
-test_that("db_sql_query uses inline result processor for INLINE disposition", {
-  state <- new.env(parent = emptyenv())
-  state$inline_called <- FALSE
-
+test_that("zero-row schemas combine with Arrow timestamps and nested columns", {
+  skip_if_not_installed("arrow")
+  fields <- c("instant", "bytes", "values", "keys", "record")
+  types <- c("TIMESTAMP_NTZ", "BINARY", "ARRAY", "MAP", "STRUCT")
+  response <- list(
+    manifest = list(
+      format = "ARROW_STREAM", total_row_count = 1L,
+      schema = list(columns = purrr::map2(fields, types, function(name, type) {
+        list(name = name, type_name = type)
+      }))
+    )
+  )
   local_mocked_bindings(
-    db_sql_exec_and_wait = function(...) {
-      list(
-        statement_id = "stmt-2",
-        manifest = list(total_row_count = 1),
-        result = list(data_array = list(list(1L)))
-      )
-    },
-    db_sql_process_inline = function(...) {
-      state$inline_called <- TRUE
-      tibble::tibble(v = 1L)
-    },
-    db_sql_fetch_results_fast = function(...) stop("external processor should not be called"),
+    db_sql_exec_and_wait = function(...) response,
+    db_sql_fetch_external = function(...) stop("unexpected chunk download"),
+    .package = "brickster"
+  )
+  empty <- db_sql_query("wh", "SELECT * FROM t", row_limit = 0, show_progress = FALSE)
+  expect_identical(names(empty), fields)
+  expect_s3_class(empty$instant, "POSIXct")
+  page <- tibble::as_tibble(arrow::Table$create(
+    instant = as.POSIXct("2026-01-02", tz = "UTC"),
+    bytes = list(as.raw(c(0, 255))), values = list(1:2), keys = list("x"),
+    record = data.frame(id = 1L)
+  ))
+  rows <- purrr::list_rbind(list(empty, page))
+  expect_equal(rows, page, ignore_attr = TRUE)
+})
+
+test_that("inline data identifies the result format when it is absent from the manifest", {
+  response <- make_inline_test_result()$response
+  response$manifest$format <- NULL
+  local_mocked_bindings(
+    db_sql_exec_and_wait = function(...) response,
+    db_sql_fetch_external = function(...) stop("unexpected external download"),
     .package = "brickster"
   )
 
-  out <- db_sql_query(
-    warehouse_id = "wh-2",
-    statement = "SELECT 1",
-    disposition = "INLINE",
-    show_progress = FALSE
-  )
-
-  expect_true(state$inline_called)
-  expect_identical(out$v, 1L)
+  query <- function(n) {
+    db_sql_query("wh", "SELECT id, label FROM t", disposition = "INLINE", row_limit = n,
+                 show_progress = FALSE)
+  }
+  expect_identical(query(0), tibble::tibble(id = character(), label = character()))
+  expect_identical(query(1), tibble::tibble(id = "0", label = NA_character_))
 })
 
 purrr::walk(
@@ -148,7 +163,7 @@ purrr::walk(
       expect_identical(out$id, case$ids)
       expect_identical(
         out$label,
-        list(NULL, NULL, "two", "three", NULL, "five")[seq_along(case$ids)]
+        c(NA, NA, "two", "three", NA, "five")[seq_along(case$ids)]
       )
       expect_identical(state$chunks, case$chunks)
     })
@@ -170,7 +185,7 @@ test_that("single-chunk INLINE results require no additional requests", {
 
   out <- db_sql_query("wh-inline", "SELECT 1", disposition = "INLINE", show_progress = FALSE)
   expect_identical(out$id, c("0", "1"))
-  expect_identical(out$label, list(NULL, NULL))
+  expect_identical(out$label, rep(NA_character_, 2))
 })
 
 test_that("empty INLINE results retain schema without fetching chunks", {
@@ -187,7 +202,7 @@ test_that("empty INLINE results retain schema without fetching chunks", {
   )
 
   out <- db_sql_query("wh-inline", "SELECT 1 WHERE FALSE", disposition = "INLINE", show_progress = FALSE)
-  expect_identical(out, tibble::tibble(id = integer(), label = character()))
+  expect_identical(out, tibble::tibble(id = character(), label = character()))
 })
 
 test_that("INLINE chunk request failures propagate instead of returning partial rows", {
@@ -230,35 +245,70 @@ test_that("INLINE results fail when fetched rows do not satisfy the manifest", {
   )
 })
 
-test_that("db_sql_query uses external-links processor for EXTERNAL_LINKS disposition", {
-  state <- new.env(parent = emptyenv())
-  state$external_called <- FALSE
-
+test_that("a single external link downloads IPC data without another link request", {
+  response <- make_external_test_result()
+  response$manifest$total_chunk_count <- 1L
+  response$manifest$total_row_count <- 2L
+  response$manifest$chunks <- response$manifest$chunks[1]
   local_mocked_bindings(
-    db_sql_exec_and_wait = function(...) {
-      list(
-        statement_id = "stmt-3",
-        manifest = list(format = "ARROW_STREAM", total_row_count = 2, total_chunk_count = 1),
-        result = list()
-      )
-    },
-    db_sql_fetch_results_fast = function(...) {
-      state$external_called <- TRUE
-      tibble::tibble(v = c(1L, 2L))
-    },
-    db_sql_process_inline = function(...) stop("inline processor should not be called"),
+    db_sql_exec_and_wait = function(...) response,
     .package = "brickster"
   )
-
-  out <- db_sql_query(
-    warehouse_id = "wh-3",
-    statement = "SELECT 1 UNION ALL SELECT 2",
-    disposition = "EXTERNAL_LINKS",
-    show_progress = FALSE
+  local_mocked_bindings(
+    req_perform = function(req, ...) {
+      expect_identical(req$url, "https://files.test/0")
+      expect_equal(req$options$timeout_ms, 17000)
+      expect_null(req$headers$Authorization)
+      ipc_response(0L)
+    },
+    req_perform_parallel = function(...) stop("unexpected chunk lookup"),
+    .package = "httr2"
   )
 
-  expect_true(state$external_called)
-  expect_identical(out$v, c(1L, 2L))
+  out <- db_sql_query("wh-3", "SELECT id FROM t", fetch_timeout = 17, show_progress = FALSE)
+  expect_identical(out, tibble::tibble(id = 0:1))
+})
+
+test_that("external results with fewer rows than promised raise an error", {
+  response <- make_external_test_result()
+  response$manifest$total_chunk_count <- 1L
+  response$manifest$total_row_count <- 3L
+  response$manifest$chunks <- NULL
+  local_mocked_bindings(req_perform = function(...) ipc_response(0L), .package = "httr2")
+  expect_error(
+    db_sql_fetch_results(response, show_progress = FALSE),
+    "Received 2 external result rows, but expected 3"
+  )
+})
+
+purrr::walk(c("missing", "expired"), function(reason) {
+  test_that(paste("the first chunk gets a fresh link if its link is", reason), {
+    response <- make_external_test_result()
+    if (reason == "missing") {
+      response$result <- NULL
+    } else {
+      response$result$external_links[[1L]] <- list(
+        expiration = "2000-01-01T00:00:00.000Z", external_link = "https://files.test/expired"
+      )
+    }
+    state <- new.env(parent = emptyenv())
+    state$urls <- character()
+    local_mocked_bindings(
+      req_perform = function(req, ...) {
+        state$urls <- c(state$urls, req$url)
+        external_chunk_response(req)
+      },
+      req_perform_parallel = function(...) stop("unexpected parallel download"),
+      .package = "httr2"
+    )
+    out <- db_sql_fetch_results(
+      response, row_limit = 1, host = "mock.test", token = "token", show_progress = FALSE
+    )
+    expect_identical(out, tibble::tibble(id = 0L))
+    expect_length(state$urls, 2L)
+    expect_match(state$urls[[1L]], "/result/chunks/0$")
+    expect_identical(state$urls[[2L]], "https://files.test/0")
+  })
 })
 
 test_that("db_sql_exec_poll_for_success returns on success", {
@@ -322,32 +372,70 @@ test_that("db_sql_exec_poll_for_success surfaces failures", {
   )
 })
 
-test_that("db_sql_fetch_results uses fast path for one chunk", {
+test_that("partial downloads group only the chunks covered by known offsets", {
+  response <- make_external_test_result()
   local_mocked_bindings(
-    db_sql_fetch_results_fast = function(...) "fast-path",
-    db_sql_fetch_results_parallel = function(...) stop("parallel path should not be used"),
+    db_sql_fetch_external = function(resp, indices, ...) {
+      expect_identical(indices, 0:1)
+      purrr::map(indices, ipc_response)
+    },
     .package = "brickster"
   )
-
-  out_fast <- db_sql_fetch_results(
-    resp = list(statement_id = "stmt-fast", manifest = list(total_chunk_count = 1, total_row_count = 1)),
-    show_progress = FALSE
-  )
-  expect_identical(out_fast, "fast-path")
+  out <- db_sql_fetch_results(response, row_limit = 3L, show_progress = FALSE)
+  expect_identical(out$id, 0:2)
 })
 
-test_that("db_sql_fetch_results uses parallel path for multiple chunks", {
+test_that("complete downloads stay parallel without offsets and preserve Arrow row order", {
+  skip_if_not_installed("arrow")
+  response <- make_external_test_result()
+  response$manifest$chunks <- NULL
   local_mocked_bindings(
-    db_sql_fetch_results_fast = function(...) stop("fast path should not be used"),
-    db_sql_fetch_results_parallel = function(...) "parallel-path",
+    req_perform_parallel = function(reqs, max_active, progress, ...) {
+      if (startsWith(reqs[[1]]$url, "https://files.test/")) {
+        expect_equal(max_active, 12)
+        expect_false(progress)
+        expect_identical(purrr::map_chr(reqs, "url"), paste0("https://files.test/", 0:2))
+      } else {
+        expect_equal(max_active, 3)
+        expect_identical(purrr::map_chr(reqs, \(req) fs::path_file(req$url)), c("1", "2"))
+      }
+      purrr::map(reqs, external_chunk_response)
+    },
+    .package = "httr2"
+  )
+  out <- db_sql_fetch_results(
+    response, host = "mock.test", token = "token", max_active_connections = 12,
+    return_arrow = TRUE, show_progress = FALSE
+  )
+  expect_s3_class(out, "Table")
+  expect_identical(as.data.frame(out)$id, 0:5)
+})
+
+test_that("a limited Arrow table can span chunks without offsets", {
+  skip_if_not_installed("arrow")
+  response <- make_external_test_result()
+  response$manifest$chunks <- NULL
+  local_mocked_bindings(
+    db_sql_fetch_external = function(resp, indices, ...) {
+      expect_length(indices, 1L)
+      expect_true(indices < 2L)
+      purrr::map(indices, ipc_response)
+    },
     .package = "brickster"
   )
+  out <- db_sql_fetch_results(response, return_arrow = TRUE, row_limit = 3L, show_progress = FALSE)
+  expect_s3_class(out, "Table")
+  expect_identical(as.data.frame(out)$id, 0:2)
+})
 
-  out_parallel <- db_sql_fetch_results(
-    resp = list(statement_id = "stmt-par", manifest = list(total_chunk_count = 3, total_row_count = 10)),
-    show_progress = FALSE
+test_that("the nanoarrow fallback reads external chunks in order", {
+  data <- purrr::map(0:2, ipc_response)
+  installed <- rlang::is_installed
+  local_mocked_bindings(
+    is_installed = function(pkg, ...) !identical(pkg, "arrow") && installed(pkg, ...),
+    .package = "rlang"
   )
-  expect_identical(out_parallel, "parallel-path")
+  expect_identical(db_sql_read_chunks(data, return_arrow = TRUE), tibble::tibble(id = 0:5))
 })
 
 test_that("immediate and polled SQL failures preserve literal server messages", {

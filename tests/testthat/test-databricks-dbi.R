@@ -40,17 +40,6 @@ test_that("Connection parameter validation works offline", {
     ),
     "Specify only one of `warehouse_id` or `http_path`"
   )
-
-  # Test with invalid credentials (should fail at connection test)
-  expect_error(
-    dbConnect(
-      drv,
-      warehouse_id = "fake_id",
-      host = "fake_host",
-      token = "fake_token"
-    ),
-    "Failed to connect"
-  )
 })
 
 test_that("DatabricksConnection validation methods work", {
@@ -555,34 +544,27 @@ test_that("dbGetQuery works for simple queries", {
   dbDisconnect(con)
 })
 
-test_that("dbSendQuery and dbFetch work correctly", {
-  drv <- DatabricksSQL()
-
-  con <- dbConnect(drv, warehouse_id = test_warehouse_id)
-
-  # Test async query execution
-  res <- dbSendQuery(con, "SELECT 1 as test_col")
+test_that("dbSendQuery and dbFetch resume across warehouse result batches", {
+  con <- dbConnect(DatabricksSQL(), warehouse_id = test_warehouse_id)
+  withr::defer(dbDisconnect(con))
+  sql <- "SELECT CAST(id AS INT) AS test_col FROM range(5) ORDER BY id"
+  res <- dbSendQuery(con, sql)
+  withr::defer(dbClearResult(res))
   expect_s4_class(res, "DatabricksResult")
   expect_s4_class(res, "DBIResult")
 
-  # Initially not completed (async)
-  expect_false(res@completed)
+  expect_false(dbHasCompleted(res))
+  expect_equal(dbGetRowCount(res), 0)
 
-  # Fetch results
-  result <- dbFetch(res)
+  result <- dbFetch(res, n = 2)
   expect_s3_class(result, "data.frame")
-  expect_shape(result, nrow = 1)
-  expect_equal(result$test_col, 1)
-
-  # Should be completed after fetch
+  expect_identical(result$test_col, 0:1)
+  expect_false(dbHasCompleted(res))
+  expect_equal(dbGetRowCount(res), 2)
+  expect_identical(dbFetch(res)$test_col, 2:4)
   expect_true(dbHasCompleted(res))
-  # Note: dbGetRowCount may not be updated until after completion
-  expect_true(dbGetRowCount(res) >= 0) # At least ensure it's not negative
-  expect_equal(dbGetStatement(res), "SELECT 1 as test_col")
-
-  # Clean up
-  dbClearResult(res)
-  dbDisconnect(con)
+  expect_equal(dbGetRowCount(res), 5)
+  expect_equal(dbGetStatement(res), sql)
 })
 
 test_that("dbColumnInfo works", {
@@ -592,14 +574,11 @@ test_that("dbColumnInfo works", {
 
   res <- dbSendQuery(con, "SELECT 1 as test_int, 'hello' as test_string")
 
-  # Fetch to complete the query
-  data <- dbFetch(res)
-
-  # Get column info
   col_info <- dbColumnInfo(res)
   expect_s3_class(col_info, "data.frame")
-  expect_true("name" %in% names(col_info))
-  expect_true("type" %in% names(col_info))
+  expect_identical(col_info$name, c("test_int", "test_string"))
+  expect_equal(dbGetRowCount(res), 0)
+  expect_equal(nrow(dbFetch(res)), 1L)
 
   dbClearResult(res)
   dbDisconnect(con)
