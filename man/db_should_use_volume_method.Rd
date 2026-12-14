@@ -4,7 +4,7 @@
 \alias{db_should_use_volume_method}
 \title{Check if volume method should be used}
 \usage{
-db_should_use_volume_method(value, staging_volume, temporary = FALSE)
+db_should_use_volume_method(value, staging_volume)
 }
 \description{
 Check if volume method should be used

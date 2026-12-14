@@ -409,32 +409,26 @@ setMethod(
   function(conn, statement, ..., query_tags = conn@query_tags) {
     db_assert_statement(statement)
 
-    # Execute statement synchronously to get metadata without loading data
-    status <- db_sql_exec_and_wait(
-      warehouse_id = conn@warehouse_id,
-      statement = statement,
-      query_tags = query_tags,
-      catalog = if (nzchar(conn@catalog)) conn@catalog else NULL,
-      schema = if (nzchar(conn@schema)) conn@schema else NULL,
-      disposition = "EXTERNAL_LINKS",
-      format = "ARROW_STREAM",
-      wait_timeout = "10s",
-      host = conn@host,
-      token = conn@token,
-      show_progress = FALSE # No progress for metadata queries
-    )
-
-    # Return row count from manifest without loading data
-    # For DDL statements, total_row_count may be 0 or NULL
-    if (
-      !is.null(status$manifest) && !is.null(status$manifest$total_row_count)
-    ) {
-      as.integer(status$manifest$total_row_count)
-    } else {
-      0L
-    }
+    status <- db_execute_statement(conn, statement, "EXTERNAL_LINKS", query_tags)
+    as.integer(status$manifest$total_row_count %||% 0L)
   }
 )
+
+db_execute_statement <- function(conn, statement, disposition, query_tags = conn@query_tags) {
+  db_sql_exec_and_wait(
+    warehouse_id = conn@warehouse_id,
+    statement = statement,
+    query_tags = query_tags,
+    catalog = if (nzchar(conn@catalog)) conn@catalog else NULL,
+    schema = if (nzchar(conn@schema)) conn@schema else NULL,
+    disposition = disposition,
+    format = if (disposition == "INLINE") "JSON_ARRAY" else "ARROW_STREAM",
+    wait_timeout = "10s",
+    host = conn@host,
+    token = conn@token,
+    show_progress = FALSE
+  )
+}
 
 # Result Methods ---------------------------------------------------------------
 
@@ -829,7 +823,6 @@ setMethod(
       quoted_name,
       fields_info$value,
       fields_info$field_types,
-      temporary = temporary,
       overwrite = FALSE
     )
     invisible(TRUE)
@@ -864,7 +857,6 @@ setMethod(
       quoted_name,
       fields_info$value,
       fields_info$field_types,
-      temporary = temporary,
       overwrite = FALSE
     )
     invisible(TRUE)
@@ -1122,11 +1114,8 @@ db_prepare_create_table_fields <- function(fields) {
         "{.arg fields} must be a named character vector when provided as character"
       )
     }
-    empty_cols <- setNames(
-      replicate(length(fields), logical(0), simplify = FALSE),
-      field_names
-    )
-    value <- as.data.frame(empty_cols, stringsAsFactors = FALSE)
+    empty_cols <- purrr::map(fields, \(type) logical(0))
+    value <- as.data.frame(empty_cols, check.names = FALSE)
     list(value = value, field_types = fields)
   } else {
     cli::cli_abort("{.arg fields} must be a data frame or named character vector")
@@ -1196,6 +1185,88 @@ setMethod(
 
 # Write Methods ----------------------------------------------------------------
 
+db_write_table <- function(
+  conn,
+  name,
+  value,
+  overwrite = FALSE,
+  append = FALSE,
+  row.names = FALSE,
+  temporary = FALSE,
+  field.types = NULL,
+  staging_volume = NULL,
+  show_progress = conn@show_progress,
+  ...
+) {
+  if ("progress" %in% names(list(...))) {
+    cli::cli_abort("Argument {.arg progress} is not supported; use {.arg show_progress}.")
+  }
+  db_assert_valid_conn(conn)
+  db_assert_show_progress(show_progress)
+  if (overwrite && append) {
+    cli::cli_abort("Cannot specify both {.code overwrite = TRUE} and {.code append = TRUE}")
+  }
+  if (temporary) {
+    cli::cli_abort("Temporary tables are not supported with the SQL Statement Execution API")
+  }
+  if (nrow(value) == 0L) {
+    cli::cli_abort("Cannot write empty data frame")
+  }
+
+  if (inherits(name, "AsIs")) {
+    name <- as.character(name)
+  }
+  if (row.names) {
+    # Preserve the column names used by the two existing DBI methods.
+    row_column <- if (inherits(name, "Id")) "row_names" else ".row_names"
+    if (row_column %in% names(value)) {
+      cli::cli_abort("Cannot preserve row names: column {.val {row_column}} already exists")
+    }
+    rows <- setNames(list(rownames(value)), row_column)
+    value <- tibble::add_column(value, !!!rows, .before = 1)
+  }
+
+  if (!append && !is.null(field.types)) {
+    if (!is.character(field.types) || !rlang::is_named(field.types) ||
+        anyNA(field.types) || any(!nzchar(trimws(field.types)))) {
+      cli::cli_abort("{.arg field.types} must be a named character vector of non-empty SQL types.")
+    }
+    if (anyDuplicated(names(field.types)) || any(!names(field.types) %in% names(value))) {
+      cli::cli_abort("Each name in {.arg field.types} must match a column in {.arg value} and occur only once.")
+    }
+  }
+
+  quoted_name <- db_table_identifier(conn, name)
+  if (!overwrite) {
+    table_exists <- dbExistsTable(conn, name)
+    if (table_exists && !append) {
+      cli::cli_abort("Table {quoted_name} already exists. Use overwrite = TRUE or append = TRUE")
+    }
+    if (!table_exists && append) {
+      cli::cli_abort(c(
+        "Table {.val {quoted_name}} does not exist.",
+        "i" = "Use {.fn dbWriteTable} to create it first."
+      ))
+    }
+  }
+
+  staging_volume <- staging_volume %||% conn@staging_volume
+  if (db_should_use_volume_method(value, staging_volume)) {
+    db_write_table_volume(
+      conn, quoted_name, value, staging_volume,
+      append = append, show_progress = show_progress,
+      field.types = field.types, overwrite = overwrite
+    )
+  } else {
+    db_write_table_standard(
+      conn, quoted_name, value, overwrite, append, field.types,
+      show_progress = show_progress
+    )
+  }
+
+  invisible(TRUE)
+}
+
 #' Write a data frame to Databricks table
 #' @param conn A DatabricksConnection object
 #' @param name Table name (character, Id, or SQL)
@@ -1214,110 +1285,7 @@ setMethod(
 setMethod(
   "dbWriteTable",
   signature = c("DatabricksConnection", "character", "data.frame"),
-  function(
-    conn,
-    name,
-    value,
-    overwrite = FALSE,
-    append = FALSE,
-    row.names = FALSE,
-    temporary = FALSE,
-    field.types = NULL,
-    staging_volume = NULL,
-    show_progress = conn@show_progress,
-    ...
-  ) {
-    dots <- list(...)
-    if ("progress" %in% names(dots)) {
-      cli::cli_abort("Argument {.arg progress} is not supported; use {.arg show_progress}.")
-    }
-    db_assert_show_progress(show_progress)
-
-    # Validate inputs
-    if (overwrite && append) {
-      cli::cli_abort("Cannot specify both {.code overwrite = TRUE} and {.code append = TRUE}")
-    }
-
-    if (temporary) {
-      cli::cli_abort(
-        "Temporary tables are not supported with the SQL Statement Execution API"
-      )
-    }
-
-    if (nrow(value) == 0) {
-      cli::cli_abort("Cannot write empty data frame")
-    }
-
-    # Handle row names
-    if (row.names) {
-      if (".row_names" %in% names(value)) {
-        cli::cli_abort(
-          "Cannot preserve row names: column {.val .row_names} already exists"
-        )
-      }
-      value <- tibble::add_column(
-        value,
-        .row_names = rownames(value),
-        .before = 1
-      )
-    }
-
-    # Quote table name
-    quoted_name <- db_table_identifier(conn, name)
-
-    # Use staging_volume from connection if not provided
-    if (!is.null(staging_volume)) {
-      effective_staging_volume <- staging_volume
-    } else if (nzchar(conn@staging_volume)) {
-      effective_staging_volume <- conn@staging_volume
-    } else {
-      effective_staging_volume <- NULL
-    }
-
-    # Handle table existence checks for both methods
-    table_exists <- dbExistsTable(conn, name)
-
-    if (table_exists && !overwrite && !append) {
-      cli::cli_abort(
-        "Table {quoted_name} already exists. Use overwrite = TRUE or append = TRUE"
-      )
-    }
-
-    if (append && !table_exists) {
-      cli::cli_abort(
-        "Table {.val {quoted_name}} does not exist. Cannot append to non-existing table."
-      )
-    }
-
-    # Check if we should use volume-based method
-    if (
-      db_should_use_volume_method(value, effective_staging_volume, temporary)
-    ) {
-      db_write_table_volume(
-        conn = conn,
-        quoted_name = quoted_name,
-        value = value,
-        staging_volume = effective_staging_volume,
-        append = append,
-        show_progress = show_progress,
-        field.types = field.types,
-        overwrite = overwrite
-      )
-    } else {
-      db_write_table_standard(
-        conn,
-        quoted_name,
-        value,
-        overwrite,
-        append,
-        field.types,
-        temporary,
-        show_progress = show_progress
-      )
-    }
-
-    invisible(TRUE)
-  }
+  db_write_table
 )
 
 #' Write a data frame to Databricks table (Id method)
@@ -1338,114 +1306,7 @@ setMethod(
 setMethod(
   "dbWriteTable",
   signature = c("DatabricksConnection", "Id", "data.frame"),
-  function(
-    conn,
-    name,
-    value,
-    overwrite = FALSE,
-    append = FALSE,
-    row.names = FALSE,
-    temporary = FALSE,
-    field.types = NULL,
-    staging_volume = NULL,
-    show_progress = conn@show_progress,
-    ...
-  ) {
-    dots <- list(...)
-    if ("progress" %in% names(dots)) {
-      cli::cli_abort("Argument {.arg progress} is not supported; use {.arg show_progress}.")
-    }
-    db_assert_show_progress(show_progress)
-
-    # Handle Id object by implementing the logic directly instead of delegating
-    # This avoids double-quoting issues
-
-    # Validate inputs
-    if (overwrite && append) {
-      cli::cli_abort("Cannot specify both {.code overwrite = TRUE} and {.code append = TRUE}")
-    }
-
-    if (temporary) {
-      cli::cli_abort(
-        "Temporary tables are not supported with the SQL Statement Execution API"
-      )
-    }
-
-    if (nrow(value) == 0) {
-      cli::cli_abort("Cannot write empty data frame")
-    }
-
-    # Handle row names if requested
-    if (row.names) {
-      value <- tibble::add_column(
-        value,
-        row_names = rownames(value),
-        .before = 1
-      )
-    }
-
-    quoted_name <- db_table_identifier(conn, name)
-
-    # Determine staging volume to use
-    effective_staging_volume <- staging_volume
-    if (is.null(effective_staging_volume) && nzchar(conn@staging_volume)) {
-      effective_staging_volume <- conn@staging_volume
-    }
-
-    # Check if table exists for overwrite/append logic
-    table_exists <- dbExistsTable(conn, name)
-    if (table_exists && !overwrite && !append) {
-      cli::cli_abort(
-        "Table {quoted_name} already exists. Use overwrite = TRUE or append = TRUE"
-      )
-    }
-
-    if (append && !table_exists) {
-      cli::cli_abort(
-        "Table {.val {quoted_name}} does not exist. Cannot append to non-existing table."
-      )
-    }
-
-    # Check if we should use volume-based method
-    use_staging_volume <- db_should_use_volume_method(
-      value,
-      effective_staging_volume,
-      temporary
-    )
-
-    if (use_staging_volume) {
-      if (!rlang::is_installed("arrow")) {
-        cli::cli_abort(c(
-          "Volume-based writes require the {.pkg arrow} package.",
-          "i" = "Install it with {.code install.packages('arrow')}."
-        ))
-      }
-
-      db_write_table_volume(
-        conn = conn,
-        quoted_name = quoted_name,
-        value = value,
-        staging_volume = effective_staging_volume,
-        append = append,
-        show_progress = show_progress,
-        field.types = field.types,
-        overwrite = overwrite
-      )
-    } else {
-      db_write_table_standard(
-        conn,
-        quoted_name,
-        value,
-        overwrite,
-        append,
-        field.types,
-        temporary,
-        show_progress = show_progress
-      )
-    }
-
-    invisible(TRUE)
-  }
+  db_write_table
 )
 
 #' Write table to Databricks (AsIs name signature)
@@ -1466,35 +1327,7 @@ setMethod(
 setMethod(
   "dbWriteTable",
   signature = c("DatabricksConnection", "AsIs", "data.frame"),
-  function(
-    conn,
-    name,
-    value,
-    overwrite = FALSE,
-    append = FALSE,
-    row.names = FALSE,
-    temporary = FALSE,
-    field.types = NULL,
-    staging_volume = NULL,
-    show_progress = conn@show_progress,
-    ...
-  ) {
-    # Convert AsIs to character and delegate to character method
-    char_name <- as.character(name)
-    dbWriteTable(
-      conn = conn,
-      name = char_name,
-      value = value,
-      overwrite = overwrite,
-      append = append,
-      row.names = row.names,
-      temporary = temporary,
-      field.types = field.types,
-      staging_volume = staging_volume,
-      show_progress = show_progress,
-      ...
-    )
-  }
+  db_write_table
 )
 
 #' Write table using standard SQL approach
@@ -1506,38 +1339,24 @@ db_write_table_standard <- function(
   overwrite,
   append,
   field.types,
-  temporary = FALSE,
   show_progress = TRUE
 ) {
-  if (temporary) {
-    cli::cli_abort(
-      "Temporary tables are not supported with the SQL Statement Execution API"
-    )
-  }
-
-  # Show progress for table creation
   if (show_progress) {
     cli::cli_progress_step(
       if (append) "Appending data to table" else "Creating table"
     )
   }
 
-  if (append) {
-    # For append, use atomic INSERT INTO with SELECT VALUES
-    if (nrow(value) > 0) {
-      db_append_with_select_values(conn, quoted_name, value)
-    }
-  } else {
-    # For create/overwrite, explicitly create schema then insert rows
-    db_create_table_as_select_values(
-      conn,
-      quoted_name,
-      value,
-      field.types,
-      temporary,
-      overwrite
-    )
+  # Finish local serialization before creating or replacing the table.
+  columns <- paste(db_quote_identifier_parts(names(value)), collapse = ", ")
+  insert <- paste0(
+    "INSERT INTO ", quoted_name, " (", columns, ") VALUES ",
+    db_generate_typed_values_sql(value)
+  )
+  if (!append) {
+    db_create_table_from_data(conn, quoted_name, value, field.types, overwrite = overwrite)
   }
+  db_execute_statement(conn, insert, "INLINE")
 
   if (show_progress) {
     cli::cli_progress_done()
@@ -1551,14 +1370,8 @@ db_create_table_from_data <- function(
   quoted_name,
   value,
   field.types,
-  temporary = FALSE,
   overwrite = FALSE
 ) {
-  if (temporary) {
-    cli::cli_abort(
-      "Temporary tables are not supported with the SQL Statement Execution API"
-    )
-  }
   # Generate column definitions
   if (is.null(field.types)) {
     # Use automatic type mapping for each column
@@ -1567,7 +1380,7 @@ db_create_table_from_data <- function(
     # Use provided types
     col_types <- field.types[names(value)]
     # Fill missing types with automatic mapping
-    missing_types <- is.na(col_types) | !names(value) %in% names(field.types)
+    missing_types <- is.na(col_types)
     if (any(missing_types)) {
       col_types[missing_types] <- dbDataType(conn, value[missing_types])
     }
@@ -1577,14 +1390,7 @@ db_create_table_from_data <- function(
   col_names <- db_quote_identifier_parts(names(value))
   col_defs <- paste(col_names, col_types, collapse = ", ")
 
-  # Create table
-  if (temporary) {
-    table_keyword <- "CREATE TEMPORARY TABLE"
-  } else if (overwrite) {
-    table_keyword <- "CREATE OR REPLACE TABLE"
-  } else {
-    table_keyword <- "CREATE TABLE"
-  }
+  table_keyword <- if (overwrite) "CREATE OR REPLACE TABLE" else "CREATE TABLE"
   create_sql <- paste0(table_keyword, " ", quoted_name, " (", col_defs, ")")
   dbExecute(conn, create_sql)
 }
@@ -1592,14 +1398,14 @@ db_create_table_from_data <- function(
 
 #' Generate type-aware VALUES SQL from data frame
 #' @keywords internal
-db_generate_typed_values_sql <- function(conn, data) {
+db_generate_typed_values_sql <- function(data) {
   binary_cols <- purrr::map_lgl(data, db_is_binary_column)
 
   # Convert each row to SQL values with proper typing
   row_values <- purrr::pmap_chr(data, function(...) {
     row <- list(...)
     values <- purrr::imap_chr(row, function(val, col_name) {
-      db_format_typed_value_sql(conn, val, data[[col_name]], binary_cols[[col_name]])
+      db_format_typed_value_sql(val, data[[col_name]], binary_cols[[col_name]])
     })
     paste0("(", paste(values, collapse = ", "), ")")
   })
@@ -1609,7 +1415,6 @@ db_generate_typed_values_sql <- function(conn, data) {
 
 # Format a single R value for inline SQL VALUES.
 db_format_typed_value_sql <- function(
-  conn,
   val,
   col_data,
   is_binary = db_is_binary_column(col_data)
@@ -1625,12 +1430,8 @@ db_format_typed_value_sql <- function(
   } else if (is.numeric(col_data)) {
     # Don't quote numeric values to preserve type
     as.character(val)
-  } else if (is.character(col_data)) {
-    # Quote string values and escape single quotes
-    db_escape_string_literal(conn, val)
   } else {
-    # Default to quoted string for other types
-    db_escape_string_literal(conn, as.character(val))
+    db_escape_string_literal(as.character(val))
   }
 }
 
@@ -1656,7 +1457,7 @@ db_timestamp_literal <- function(val) {
 
 #' Escape string literals for inline SQL VALUES
 #' @keywords internal
-db_escape_string_literal <- function(conn, val) {
+db_escape_string_literal <- function(val) {
   if (is.na(val)) {
     return("NULL")
   }
@@ -1667,117 +1468,24 @@ db_escape_string_literal <- function(conn, val) {
   paste0("'", escaped, "'")
 }
 
-#' Create table with explicit schema before inserting values
-#' @keywords internal
-db_create_table_as_select_values <- function(
-  conn,
-  quoted_name,
-  value,
-  field.types,
-  temporary = FALSE,
-  overwrite = FALSE
-) {
-  if (temporary) {
-    cli::cli_abort(
-      "Temporary tables are not supported with the SQL Statement Execution API"
-    )
-  }
-
-  # First create the table with explicit column definitions to avoid
-  # Databricks inferring overly specific types (e.g., DECIMAL(6, 4)).
-  db_create_table_from_data(
-    conn,
-    quoted_name,
-    value,
-    field.types,
-    temporary,
-    overwrite
-  )
-
-  # Nothing more to do if there are no rows to insert after seeding.
-  if (nrow(value) == 0) {
-    return(invisible(NULL))
-  }
-
-  # Populate the newly created table using INSERT ... SELECT ... VALUES so that
-  # the schema we just created is preserved for future appends.
-  db_append_with_select_values(conn, quoted_name, value)
-}
-
-#' Append data using atomic INSERT INTO with SELECT VALUES
-#' @keywords internal
-db_append_with_select_values <- function(conn, quoted_name, value) {
-  # Get column names with proper quoting
-  col_names <- db_quote_identifier_parts(names(value))
-  col_list <- paste(col_names, collapse = ", ")
-
-  # Generate VALUES clause with type-aware formatting
-  values_sql <- db_generate_typed_values_sql(conn, value)
-
-  # Build atomic INSERT statement
-  insert_sql <- paste0(
-    "INSERT INTO ",
-    quoted_name,
-    " (",
-    col_list,
-    ") VALUES ",
-    values_sql
-  )
-
-  # Execute using helper function
-  db_sql_exec_and_wait(
-    warehouse_id = conn@warehouse_id,
-    statement = insert_sql,
-    query_tags = conn@query_tags,
-    catalog = if (nzchar(conn@catalog)) conn@catalog else NULL,
-    schema = if (nzchar(conn@schema)) conn@schema else NULL,
-    disposition = "INLINE",
-    format = "JSON_ARRAY",
-    wait_timeout = "10s",
-    host = conn@host,
-    token = conn@token,
-    show_progress = FALSE
-  )
-}
-
 #' Check if volume method should be used
 #' @keywords internal
-db_should_use_volume_method <- function(
-  value,
-  staging_volume,
-  temporary = FALSE
-) {
-  n_rows <- nrow(value)
-  has_volume <- !is.null(staging_volume) && nzchar(staging_volume)
-
-  # Always use a staging volume if its specified, regardless of size
-  if (has_volume) {
+db_should_use_volume_method <- function(value, staging_volume) {
+  if (!is.null(staging_volume) && nzchar(staging_volume)) {
     return(TRUE)
   }
 
-  # Temporary tables should use standard method (COPY INTO may not support them)
-  if (temporary) {
-    return(FALSE)
-  }
-
-  # Check dataset size limits without volume staging
-  if (!has_volume) {
-    if (n_rows > 50000) {
-      # Fail for very large datasets
-      cli::cli_abort(c(
-        "Cannot write {n_rows} rows without volume staging.",
-        "x" = "Standard SQL method is not suitable for datasets larger than 50,000 rows.",
-        "i" = "Use the {.arg staging_volume} parameter to enable volume-based uploads.",
-        "i" = "Example: {.code dbWriteTable(conn, name, data, staging_volume = '/Volumes/catalog/schema/volume')}"
-      ))
-    } else if (n_rows >= 20000) {
-      # Warn about performance for medium-large datasets
-      cli::cli_warn(c(
-        "Writing {n_rows} rows using standard SQL method will be slow.",
-        "i" = "Consider using {.arg staging_volume} parameter for better performance.",
-        "i" = "Example: {.code dbWriteTable(conn, name, data, staging_volume = '/Volumes/catalog/schema/volume')}"
-      ))
-    }
+  n_rows <- nrow(value)
+  if (n_rows > 50000) {
+    cli::cli_abort(c(
+      "Cannot write {n_rows} rows without volume staging.",
+      "i" = "For more than 50,000 rows, set {.arg staging_volume} to a Unity Catalog volume path."
+    ))
+  } else if (n_rows >= 20000) {
+    cli::cli_warn(c(
+      "Writing {n_rows} rows using standard SQL method will be slow.",
+      "i" = "Consider setting {.arg staging_volume} to a Unity Catalog volume path."
+    ))
   }
 
   FALSE
@@ -1802,14 +1510,11 @@ db_write_table_volume <- function(
 ) {
   db_assert_show_progress(show_progress)
   has_field_types <- length(field.types) > 0L
-  if (!append && has_field_types) {
-    if (!is.character(field.types) || !rlang::is_named(field.types) ||
-        anyNA(field.types) || any(!nzchar(trimws(field.types)))) {
-      cli::cli_abort("{.arg field.types} must be a named character vector of non-empty SQL types.")
-    }
-    if (anyDuplicated(names(field.types)) || any(!names(field.types) %in% names(value))) {
-      cli::cli_abort("Each name in {.arg field.types} must match a column in {.arg value} and occur only once.")
-    }
+  if (!rlang::is_installed("arrow")) {
+    cli::cli_abort(c(
+      "Volume-based writes require the {.pkg arrow} package.",
+      "i" = "Install it with {.code install.packages('arrow')}."
+    ))
   }
 
   # Validate volume path
@@ -1826,7 +1531,7 @@ db_write_table_volume <- function(
     "brickster_upload_",
     format(Sys.time(), "%Y%m%d_%H%M%S"),
     "_",
-    basename(tempfile(""))
+    fs::path_file(fs::file_temp(pattern = ""))
   )
 
   volume_dataset_path <- fs::path(staging_volume, temp_dirname)
@@ -1928,7 +1633,7 @@ db_write_table_volume <- function(
   }
 
   read_sql <- paste0(
-    "SELECT * FROM READ_FILES(", db_escape_string_literal(conn, volume_dataset_path),
+    "SELECT * FROM READ_FILES(", db_escape_string_literal(volume_dataset_path),
     ", format => 'parquet', schemaEvolutionMode => 'none')"
   )
   if (append || has_field_types) {
@@ -1944,22 +1649,16 @@ db_write_table_volume <- function(
     )
   }
 
-  # Execute SQL using helper function (inline since we don't need data back)
-  db_sql_exec_and_wait(
-    warehouse_id = conn@warehouse_id,
-    statement = write_sql,
-    query_tags = conn@query_tags,
-    catalog = if (nzchar(conn@catalog)) conn@catalog else NULL,
-    schema = if (nzchar(conn@schema)) conn@schema else NULL,
-    disposition = "INLINE",
-    format = "JSON_ARRAY",
-    wait_timeout = "10s",
-    host = conn@host,
-    token = conn@token,
-    show_progress = FALSE
-  )
+  db_execute_statement(conn, write_sql, "INLINE")
 
   if (show_progress) cli::cli_progress_done()
+}
+
+db_append_table <- function(conn, name, value, ..., row.names = FALSE) {
+  if (nrow(value) == 0L) {
+    cli::cli_abort("Cannot append empty data frame")
+  }
+  dbWriteTable(conn, name, value, append = TRUE, row.names = row.names, ...)
 }
 
 #' Append rows to an existing Databricks table
@@ -1973,25 +1672,7 @@ db_write_table_volume <- function(
 setMethod(
   "dbAppendTable",
   signature = c("DatabricksConnection", "character", "data.frame"),
-  function(conn, name, value, ..., row.names = FALSE) {
-    # Validate inputs
-    if (nrow(value) == 0) {
-      cli::cli_abort("Cannot append empty data frame")
-    }
-
-    # Check table exists
-    if (!dbExistsTable(conn, name)) {
-      cli::cli_abort(
-        c(
-          "Table {.val {name}} does not exist.",
-          "i" = "Use {.fn dbWriteTable} to create it first."
-        )
-      )
-    }
-
-    # Use dbWriteTable with append = TRUE
-    dbWriteTable(conn, name, value, append = TRUE, row.names = row.names, ...)
-  }
+  db_append_table
 )
 
 #' Append rows to an existing Databricks table (Id method)
@@ -2005,24 +1686,5 @@ setMethod(
 setMethod(
   "dbAppendTable",
   signature = c("DatabricksConnection", "Id", "data.frame"),
-  function(conn, name, value, ..., row.names = FALSE) {
-    # Validate inputs
-    if (nrow(value) == 0) {
-      cli::cli_abort("Cannot append empty data frame")
-    }
-
-    # Check table exists
-    if (!dbExistsTable(conn, name)) {
-      table_name <- as.character(dbQuoteIdentifier(conn, name))
-      cli::cli_abort(
-        c(
-          "Table {.val {table_name}} does not exist.",
-          "i" = "Use {.fn dbWriteTable} to create it first."
-        )
-      )
-    }
-
-    # Use dbWriteTable with append = TRUE
-    dbWriteTable(conn, name, value, append = TRUE, row.names = row.names, ...)
-  }
+  db_append_table
 )

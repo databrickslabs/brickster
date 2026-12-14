@@ -282,6 +282,80 @@ test_that("dbConnect keeps dynamic CLI authentication refreshable", {
   expect_null(con@token)
 })
 
+test_that("writes avoid redundant table lookups and preserve identifier components", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$lookups <- 0L
+  state$sql <- character()
+  local_mocked_bindings(
+    dbExistsTable = function(...) {
+      state$lookups <- state$lookups + 1L
+      TRUE
+    },
+    db_sql_exec_and_wait = function(statement, ...) {
+      state$sql <- c(state$sql, statement)
+      list(status = list(state = "SUCCEEDED"))
+    },
+    .package = "brickster"
+  )
+
+  data <- data.frame("a.b.c" = 1L, "tick`name" = "a", check.names = FALSE)
+  id <- DBI::Id(schema = "s", table = "t`1")
+  expect_invisible(dbWriteTable(con, id, data, overwrite = TRUE))
+  expect_identical(state$lookups, 0L)
+  expect_identical(state$sql[[1]], "CREATE OR REPLACE TABLE `s`.`t``1` (`a.b.c` INT, `tick``name` STRING)")
+  expect_invisible(dbAppendTable(con, id, data))
+  expect_identical(state$lookups, 1L)
+  expect_identical(state$sql[[3]], "INSERT INTO `s`.`t``1` (`a.b.c`, `tick``name`) VALUES (1, 'a')")
+
+  expect_invisible(dbAppendTable(con, "c.s.t", data))
+  expect_identical(state$lookups, 2L)
+  expect_identical(state$sql[[4]], "INSERT INTO `c`.`s`.`t` (`a.b.c`, `tick``name`) VALUES (1, 'a')")
+})
+
+test_that("dbCreateTable preserves non-syntactic field names and their declared types", {
+  con <- make_dbi_test_con()
+  local_mocked_bindings(
+    dbExecute = function(conn, statement, ...) {
+      expect_identical(statement, "CREATE TABLE `s`.`t` (`order id` BIGINT, `x.y.z` DATE)")
+      0L
+    },
+    .package = "brickster"
+  )
+  expect_invisible(dbCreateTable(
+    con, DBI::Id(schema = "s", table = "t"), c("order id" = "BIGINT", "x.y.z" = "DATE")
+  ))
+})
+
+test_that("dbAppendTable rejects missing tables without submitting an insert", {
+  con <- make_dbi_test_con()
+  local_mocked_bindings(
+    dbExistsTable = function(...) FALSE,
+    db_sql_exec_and_wait = function(...) stop("unexpected insert"),
+    .package = "brickster"
+  )
+  purrr::walk(list("tbl", DBI::Id(table = "tbl")), function(name) {
+    expect_error(dbAppendTable(con, name, data.frame(x = 1L)), "does not exist")
+  })
+})
+
+test_that("volume writes require Arrow before staging for all name methods", {
+  con <- make_dbi_test_con(staging_volume = "/Volumes/c/s/v")
+  installed <- rlang::is_installed
+  local_mocked_bindings(
+    is_installed = function(pkg, ...) !identical(pkg, "arrow") && installed(pkg, ...),
+    .package = "rlang"
+  )
+  local_mocked_bindings(
+    dbExistsTable = function(...) FALSE,
+    db_volume_dir_exists = function(...) stop("unexpected volume request"),
+    .package = "brickster"
+  )
+  purrr::walk(list("tbl", I("tbl"), DBI::Id(table = "tbl")), function(name) {
+    expect_error(dbWriteTable(con, name, data.frame(x = 1L)), "Volume-based writes require")
+  })
+})
+
 test_that("dbWriteTable validates user input", {
   con <- make_dbi_test_con(staging_volume = "/Volumes/c/s/v")
   value <- data.frame(x = 1:3)
@@ -298,6 +372,18 @@ test_that("dbWriteTable validates user input", {
     dbWriteTable(con, "tbl", value[0, , drop = FALSE]),
     "Cannot write empty data frame"
   )
+})
+
+test_that("invalid field types fail before looking up or writing a table", {
+  con <- make_dbi_test_con()
+  local_mocked_bindings(
+    dbExistsTable = function(...) stop("unexpected lookup"),
+    .package = "brickster"
+  )
+  purrr::walk(list("INT", c(x = " "), c(x = NA_character_), c(z = "INT"),
+                   c(x = "INT", x = "BIGINT")), function(types) {
+    expect_error(dbWriteTable(con, "tbl", data.frame(x = 1L), field.types = types), "field.types")
+  })
 })
 
 test_that("dbWriteTable routes to volume path when staging is preferred", {
@@ -390,6 +476,19 @@ test_that("dbWriteTable routes to standard path when volume staging is not prefe
   expect_false(state$show_progress)
 })
 
+test_that("an inline serialization error leaves an existing table untouched", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  local_mocked_bindings(
+    db_generate_typed_values_sql = function(data) stop("cannot serialize these values"),
+    db_sql_exec_and_wait = function(...) stop("unexpected SQL execution"),
+    .package = "brickster"
+  )
+  expect_error(
+    dbWriteTable(con, "target", data.frame(id = 1L), overwrite = TRUE),
+    "cannot serialize these values"
+  )
+})
+
 test_that("dbWriteTable standard path supports binary columns", {
   con <- make_dbi_test_con(show_progress = FALSE)
   value <- data.frame(id = 1:3)
@@ -425,8 +524,7 @@ test_that("dbWriteTable standard path supports binary columns", {
   )
 })
 
-test_that("binary SQL serialization scans columns once rather than per cell", {
-  con <- make_dbi_test_con()
+test_that("binary SQL serialization scans columns once", {
   value <- data.frame(id = seq_len(20L))
   value$payload <- rep(list(as.raw(c(0, 255))), nrow(value))
   state <- new.env(parent = emptyenv())
@@ -441,14 +539,13 @@ test_that("binary SQL serialization scans columns once rather than per cell", {
     .package = "brickster"
   )
 
-  sql <- db_generate_typed_values_sql(con, value)
+  sql <- db_generate_typed_values_sql(value)
   expected_rows <- purrr::map_chr(value$id, function(id) paste0("(", id, ", X'00FF')"))
   expect_identical(sql, paste(expected_rows, collapse = ", "))
   expect_lte(state$elements_scanned, ncol(value) * nrow(value))
 })
 
 test_that("db_format_typed_value_sql writes POSIXct as epoch microseconds", {
-  con <- make_dbi_test_con(show_progress = FALSE)
   instant <- as.POSIXct("2024-07-01 08:00:00.123456", tz = "UTC")
   withr::local_envvar(TZ = "America/New_York")
   withr::local_options(list(digits.secs = 0, scipen = -9))
@@ -457,7 +554,7 @@ test_that("db_format_typed_value_sql writes POSIXct as epoch microseconds", {
     x <- instant
     attr(x, "tzone") <- tz
     expect_identical(
-      db_format_typed_value_sql(con, x, x),
+      db_format_typed_value_sql(x, x),
       "TIMESTAMP_MICROS(1719820800123456)"
     )
   })
@@ -467,7 +564,7 @@ test_that("db_format_typed_value_sql writes POSIXct as epoch microseconds", {
     "TIMESTAMP_MICROS(-2194689599500000)"
   )
   expect_identical(
-    db_generate_typed_values_sql(con, data.frame(ts = c(instant, NA))),
+    db_generate_typed_values_sql(data.frame(ts = c(instant, NA))),
     "(TIMESTAMP_MICROS(1719820800123456)), (NULL)"
   )
 })
@@ -511,7 +608,7 @@ test_that("inline timestamp SQL agrees with staged Parquet microseconds", {
   )
 
   expect_identical(
-    db_generate_typed_values_sql(make_dbi_test_con(), value),
+    db_generate_typed_values_sql(value),
     paste(expected_rows, collapse = ", ")
   )
 })
@@ -941,7 +1038,7 @@ purrr::walk(c("get", "fetch", "fetch-limited"), function(method) {
 
 test_that("volume-method selection warns/errors at size thresholds", {
   expect_true(db_should_use_volume_method(data.frame(x = 1), "/Volumes/c/s/v"))
-  expect_false(db_should_use_volume_method(data.frame(x = 1), NULL, temporary = TRUE))
+  expect_true(db_should_use_volume_method(data.frame(x = seq_len(60001)), "/Volumes/c/s/v"))
   expect_false(db_should_use_volume_method(data.frame(x = 1), NULL))
 
   expect_warning(
@@ -956,6 +1053,7 @@ test_that("volume-method selection warns/errors at size thresholds", {
 })
 
 test_that("db_write_table_volume errors when staging directory is missing", {
+  skip_if_not_installed("arrow")
   con <- make_dbi_test_con()
   state <- new.env(parent = emptyenv())
   state$requests <- character()

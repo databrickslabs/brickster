@@ -4,7 +4,7 @@
 \alias{db_escape_string_literal}
 \title{Escape string literals for inline SQL VALUES}
 \usage{
-db_escape_string_literal(conn, val)
+db_escape_string_literal(val)
 }
 \description{
 Escape string literals for inline SQL VALUES
