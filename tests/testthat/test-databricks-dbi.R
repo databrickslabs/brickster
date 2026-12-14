@@ -152,15 +152,17 @@ test_that("Transaction restrictions work offline", {
   expect_error(dbRollback(con), "not supported")
 })
 
-test_that("Quote handling utility functions work", {
-  clean_quoted <- db_clean_table_name
-
-  expect_equal(clean_quoted("table_name"), "table_name")
-  expect_equal(clean_quoted('"table_name"'), "table_name")
-  expect_equal(clean_quoted("catalog.schema.table"), "catalog.schema.table")
-  expect_equal(clean_quoted('"catalog.schema.table"'), "catalog.schema.table")
-  expect_equal(clean_quoted("samples.nyctaxi.trips"), "samples.nyctaxi.trips")
-  expect_equal(clean_quoted('"samples.nyctaxi.trips"'), "samples.nyctaxi.trips")
+test_that("dbQuoteIdentifier escapes identifier components", {
+  con <- new("DatabricksConnection", warehouse_id = "warehouse", host = "host")
+  expect_identical(
+    as.character(dbQuoteIdentifier(con, c("a`b", "s.t", "c.s.t"))),
+    c("`a``b`", "`s.t`", "`c`.`s`.`t`")
+  )
+  expect_identical(
+    as.character(dbQuoteIdentifier(con, DBI::Id(schema = "a.b", table = "x`y"))),
+    "`a.b`.`x``y`"
+  )
+  expect_error(dbQuoteIdentifier(con, NA_character_), "missing")
 })
 
 test_that("db_prepare_create_table_fields handles inputs", {

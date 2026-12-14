@@ -9,7 +9,9 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{x}{Character vector of identifiers to quote}
+\item{x}{Character vector of identifiers to quote. Three-part names are
+interpreted as \code{catalog.schema.table}. Use \code{\link[DBI:Id]{DBI::Id()}} to specify
+components explicitly, including names that contain literal dots.}
 
 \item{...}{Additional arguments (ignored)}
 }

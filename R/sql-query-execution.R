@@ -271,6 +271,19 @@ db_sql_exec_result <- function(
   }
 }
 
+db_sql_abort <- function(status) {
+  message <- status$error$message
+  if (!rlang::is_string(message) || !nzchar(message)) {
+    message <- paste("Query failed with status:", status$state %||% "unknown")
+  }
+  cli::cli_abort(
+    "{message}",
+    class = "brickster_sql_error",
+    sql_state = status$sql_state,
+    error_code = status$error$error_code
+  )
+}
+
 #' Poll a Query Until Successful
 #'
 #' @inheritParams db_sql_exec_cancel
@@ -295,13 +308,7 @@ db_sql_exec_poll_for_success <- function(
     if (status$status$state == "SUCCEEDED") {
       is_query_running <- FALSE
     } else if (status$status$state %in% c("FAILED", "CLOSED", "CANCELED")) {
-      # Get the actual error message if available
-      if (!is.null(status$status$error$message)) {
-        error_msg <- status$status$error$message
-      } else {
-        error_msg <- paste("Query failed with status:", status$status$state)
-      }
-      cli::cli_abort(error_msg)
+      db_sql_abort(status$status)
     } else {
       Sys.sleep(interval)
     }
@@ -413,8 +420,8 @@ db_sql_exec_and_wait <- function(
   }
 
   # Check for query failure
-  if (resp$status$state == "FAILED") {
-    cli::cli_abort(resp$status$error$message)
+  if (resp$status$state %in% c("FAILED", "CLOSED", "CANCELED")) {
+    db_sql_abort(resp$status)
   }
 
   resp
