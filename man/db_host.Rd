@@ -39,7 +39,10 @@ are fetched from profile of \code{.databrickscfg} or \code{.Renviron}
 See vignette on authentication for more details.
 }
 \seealso{
-Other Databricks Authentication Helpers: 
+Other Databricks Authentication Helpers:
+\code{\link{db_current_cloud}()},
+\code{\link{db_current_user}()},
+\code{\link{db_current_workspace_id}()},
 \code{\link{db_read_netrc}()},
 \code{\link{db_token}()},
 \code{\link{db_wsid}()}

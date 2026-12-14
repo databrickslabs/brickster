@@ -255,3 +255,57 @@ test_that("missing formats and ordinary formats do not acquire guessed Iceberg m
     expect_false(any(grepl("iceberg", out$name, fixed = TRUE)))
   })
 })
+
+test_that("workspace previews resolve the selected workspace only when needed", {
+  state <- new.env(parent = emptyenv())
+  state$lookups <- 0L
+  local_mocked_bindings(
+    db_current_workspace_id = function(host, token) {
+      expect_identical(host, "other.test")
+      expect_identical(token, "other-token")
+      state$lookups <- state$lookups + 1L
+      "123"
+    },
+    .package = "brickster"
+  )
+  local_mocked_bindings(browseURL = function(url) as.character(url), .package = "utils")
+
+  expect_identical(
+    preview_object("other.test", "other-token", 10, warehouse = "Warehouse (wh)"),
+    "https://other.test/sql/warehouses/wh"
+  )
+  expect_identical(state$lookups, 0L)
+  expect_identical(
+    preview_object("other.test", "other-token", 10, catalog = "main", schema = "default"),
+    "https://other.test/explore/data/main/default?o=123"
+  )
+  expect_identical(state$lookups, 1L)
+})
+
+test_that("preview links preserve object names without a workspace header", {
+  local_mocked_bindings(db_current_workspace_id = function(...) NULL, .package = "brickster")
+  local_mocked_bindings(browseURL = function(url) as.character(url), .package = "utils")
+  preview <- function(...) preview_object("ws.test", "token", 10, ...)
+  expect_null(preview())
+  expect_identical(
+    preview(catalog = "main", schema = "default", table = "sales #1"),
+    "https://ws.test/explore/data/main/default/sales%20%231"
+  )
+  expect_identical(
+    preview(catalog = "main", schema = "default", model = "Forecast", version = "3. ready"),
+    "https://ws.test/explore/data/models/main/default/Forecast/version/3"
+  )
+  expect_identical(
+    preview(model = "model A", version = "2 ready"),
+    "https://ws.test/#mlflow/models/model%20A/versions/2"
+  )
+  expect_identical(preview(model = "model A"), "https://ws.test/ml/models/model%20A")
+  expect_identical(
+    preview(cluster = "cluster (abc)"),
+    "https://ws.test/#setting/clusters/abc/configuration"
+  )
+  expect_identical(
+    preview(experiment = "test (42)"),
+    "https://ws.test/#mlflow/experiments/42"
+  )
+})

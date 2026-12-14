@@ -1,9 +1,11 @@
 #' Get Current User Info
 #'
 #' @inheritParams auth_params
-#' @inheritParams db_dbfs_create
+#' @inheritParams db_sql_warehouse_create
 #'
-#' @returns list of user metadata
+#' @family Databricks Authentication Helpers
+#' @returns A list of user metadata if `perform_request = TRUE`, otherwise
+#'   an `httr2_request`.
 #' @export
 db_current_user <- function(host = db_host(), token = db_token(),
                             perform_request = TRUE) {
@@ -25,55 +27,54 @@ db_current_user <- function(host = db_host(), token = db_token(),
 #' Detect Current Workspace ID
 #'
 #' @inheritParams auth_params
-#' @inheritParams db_dbfs_create
+#' @inheritParams db_current_user
 #'
-#' @returns String
+#' @family Databricks Authentication Helpers
+#' @returns If `perform_request = TRUE`, the workspace ID as a string or
+#'   `NULL` if the response omits the header. Otherwise an `httr2_request`.
 #' @export
 db_current_workspace_id <- function(host = db_host(), token = db_token(),
                                     perform_request = TRUE) {
 
-  req <- db_request(
-    endpoint = "preview/scim/v2/Me",
-    method = "GET",
-    version = "2.0",
-    host = host,
-    token = token
-  )
+  req <- db_current_user(host = host, token = token, perform_request = FALSE)
 
   if (perform_request) {
-    resp <- db_perform_response(req) |>
-      httr2::resp_headers()
-
-    # workspace id can be extracted from response headers
-    resp[["x-databricks-org-id"]]
-
+    httr2::resp_header(db_perform_response(req), "x-databricks-org-id")
   } else {
     req
   }
 }
 
-#' Detect Current Workspaces Cloud
+#' Detect the Current Workspace's Cloud
 #'
 #' @inheritParams auth_params
-#' @inheritParams db_dbfs_create
+#' @inheritParams db_cluster_list_node_types
 #'
-#' @returns String
+#' @family Databricks Authentication Helpers
+#' @returns If `perform_request = TRUE`, one of `"aws"`, `"gcp"` or `"azure"`.
+#'   Otherwise an `httr2_request` for the node types used to detect the cloud.
 #' @export
 db_current_cloud <- function(host = db_host(), token = db_token(),
-                                    perform_request = TRUE) {
-
-  nodes <- db_cluster_list_node_types(host = host, token = token)
-  family <- nodes[[1]][[1]]$node_instance_type$instance_family
-  family_prefix <- strsplit(family, " ", fixed = TRUE)[[1]][1]
-
-  if (family_prefix == "EC2") {
-    return("aws")
-  } else if (family_prefix == "GCP") {
-    return("gcp")
-  } else {
-    return("azure")
+                             perform_request = TRUE) {
+  nodes <- db_cluster_list_node_types(
+    host = host, token = token, perform_request = perform_request
+  )
+  if (!perform_request) {
+    return(nodes)
   }
 
+  node <- purrr::detect(nodes$node_types, function(x) {
+    family <- x$node_instance_type$instance_family
+    rlang::is_string(family) && nzchar(trimws(family))
+  })
+  if (is.null(node)) {
+    cli::cli_abort(c(
+      "Cannot detect the cloud.",
+      "i" = "Check that {.fn db_cluster_list_node_types} returns a node with an instance family."
+    ))
+  }
+  family <- trimws(node$node_instance_type$instance_family)
+  switch(sub(" .*", "", family), EC2 = "aws", GCP = "gcp", "azure")
 }
 
 # Measure elapsed time so changes to the system clock do not extend a wait.

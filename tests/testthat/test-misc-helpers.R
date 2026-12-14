@@ -10,7 +10,12 @@ test_that("Misc Helpers - don't perform", {
 
   resp_user <- db_current_user(perform_request = FALSE)
   expect_s3_class(resp_user, "httr2_request")
+  expect_identical(resp_wsid$url, resp_user$url)
 
+  resp_cloud <- db_current_cloud(perform_request = FALSE)
+  expect_s3_class(resp_cloud, "httr2_request")
+  expect_identical(resp_cloud$method, "GET")
+  expect_identical(resp_cloud$url, "https://mock_host/api/2.1/clusters/list-node-types")
 })
 
 skip_on_cran()

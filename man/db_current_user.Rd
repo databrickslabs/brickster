@@ -15,8 +15,19 @@ db_current_user(host = db_host(), token = db_token(), perform_request = TRUE)
 \code{FALSE} the httr2 request is returned \emph{without} being performed.}
 }
 \value{
-list of user metadata
+A list of user metadata if \code{perform_request = TRUE}, otherwise
+an \code{httr2_request}.
 }
 \description{
 Get Current User Info
 }
+\seealso{
+Other Databricks Authentication Helpers:
+\code{\link{db_current_cloud}()},
+\code{\link{db_current_workspace_id}()},
+\code{\link{db_host}()},
+\code{\link{db_read_netrc}()},
+\code{\link{db_token}()},
+\code{\link{db_wsid}()}
+}
+\concept{Databricks Authentication Helpers}

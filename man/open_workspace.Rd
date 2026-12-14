@@ -13,11 +13,20 @@ open_workspace(host = db_host(), token = db_token(), name = NULL)
 
 \item{name}{Desired name to assign the connection}
 }
+\value{
+The result of the RStudio connection observer callback, or
+\code{NULL} when the observer is unavailable.
+}
 \description{
 Connect to Databricks Workspace
 }
 \examples{
 \dontrun{
-open_workspace(host = db_host(), token = db_token, name = "MyWorkspace")
+open_workspace(host = db_host(), token = db_token(), name = "MyWorkspace")
 }
 }
+\seealso{
+Other Workspace Connection:
+\code{\link{close_workspace}()}
+}
+\concept{Workspace Connection}

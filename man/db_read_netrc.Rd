@@ -16,7 +16,10 @@ named list of \code{.netrc} entries
 Read .netrc File
 }
 \seealso{
-Other Databricks Authentication Helpers: 
+Other Databricks Authentication Helpers:
+\code{\link{db_current_cloud}()},
+\code{\link{db_current_user}()},
+\code{\link{db_current_workspace_id}()},
 \code{\link{db_host}()},
 \code{\link{db_token}()},
 \code{\link{db_wsid}()}
