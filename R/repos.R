@@ -135,7 +135,7 @@ db_repo_get <- function(
 #'
 #' @details
 #'
-#' Specify either `branch` or `tag`, not both.
+#' Specify exactly one non-empty `branch` or `tag`.
 #'
 #' Updating the repo to a tag puts the repo in a detached HEAD state.
 #' Before committing new changes, you must update the repo to a branch instead
@@ -153,11 +153,11 @@ db_repo_update <- function(
   token = db_token(),
   perform_request = TRUE
 ) {
-  body <- list(
-    endpoint = paste0("repos/", repo_id),
-    branch = branch,
-    tag = tag
-  )
+  ref <- branch %||% tag
+  if (!xor(is.null(branch), is.null(tag)) || !rlang::is_string(ref) || !nzchar(trimws(ref))) {
+    cli::cli_abort("Supply exactly one non-empty {.arg branch} or {.arg tag}.")
+  }
+  body <- list(branch = branch, tag = tag)
 
   req <- db_request(
     endpoint = paste0("repos/", repo_id),

@@ -15,16 +15,19 @@ Git repository and absolute for workspace paths.}
 \item{source}{Optional location type of the SQL file. When set to \code{WORKSPACE},
 the SQL file will be retrieved from the local Databricks workspace. When set
 to \code{GIT}, the SQL file will be retrieved from a Git repository defined in
-\code{\link[=git_source]{git_source()}} If the value is empty, the task will use \code{GIT} if
-\code{\link[=git_source]{git_source()}} is defined and \code{WORKSPACE} otherwise.}
+\code{\link[=git_source]{git_source()}}. If omitted, Databricks uses \code{GIT} for a job with a Git
+source and \code{WORKSPACE} otherwise.}
 
-\item{parameters}{Named list of paramters to be used for each run of this job.}
+\item{parameters}{Named list of parameters to be used for each run of this job.}
+}
+\value{
+A \code{SqlFileTask} object for use with \code{\link[=job_task]{job_task()}}.
 }
 \description{
 SQL File Task
 }
 \seealso{
-Other Task Objects: 
+Other Task Objects:
 \code{\link{condition_task}()},
 \code{\link{email_notifications}()},
 \code{\link{for_each_task}()},

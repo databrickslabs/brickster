@@ -29,6 +29,26 @@ test_that("Queries API - don't perform", {
   expect_s3_class(resp_update, "httr2_request")
 })
 
+test_that("saved query updates only include the requested fields", {
+  update <- function(...) {
+    db_query_update("id", ..., host = "mock.test", token = "token", perform_request = FALSE)
+  }
+  purrr::walk(c("OWNER", "VIEWER"), function(mode) {
+    req <- update(run_as_mode = mode)
+    expect_s3_class(req, "httr2_request")
+    expect_identical(req$body$data$query, list(run_as_mode = mode))
+    expect_identical(req$body$data$update_mask, "run_as_mode")
+  })
+
+  req <- update(apply_auto_limit = FALSE, tags = list(), auto_resolve_display_name = TRUE)
+  expect_identical(req$body$data$query, list(apply_auto_limit = FALSE, tags = list()))
+  expect_identical(req$body$data$update_mask, "apply_auto_limit,tags")
+  expect_true(req$body$data$auto_resolve_display_name)
+  expect_error(update(run_as_mode = "INVALID"), "OWNER")
+  expect_error(update(), "at least one query field")
+  expect_error(update(auto_resolve_display_name = TRUE), "at least one query field")
+})
+
 skip_on_cran()
 skip_unless_authenticated()
 skip_unless_aws_workspace()

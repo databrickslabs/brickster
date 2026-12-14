@@ -45,7 +45,7 @@ db_query_list <- function(
 
 #' Create a SQL Query
 #'
-#' @param warehouse_id description
+#' @param warehouse_id ID of the SQL warehouse that runs the query.
 #' @param query_text Text of the query to be run.
 #' @param display_name Display name of the query that appears in list views,
 #' widget headings, and on the query page.
@@ -54,7 +54,7 @@ db_query_list <- function(
 #' @param catalog Name of the catalog where this query will be executed.
 #' @param schema Name of the schema where this query will be executed.
 #' @param parent_path Workspace path of the workspace folder containing the object.
-#' @param run_as_mode Sets the "Run as" role for the object.
+#' @param run_as_mode Run the query as its `OWNER` or the current `VIEWER`.
 #' @param apply_auto_limit Whether to apply a 1000 row limit to the query result.
 #' @param auto_resolve_display_name Automatically resolve query display name
 #' conflicts. Otherwise, fail the request if the query's display name conflicts
@@ -117,7 +117,7 @@ db_query_create <- function(
 
 #' Get a SQL Query
 #'
-#' Returns the repo with the given repo ID.
+#' Returns the query with the given ID.
 #'
 #' @param id String, ID for the query.
 #' @inheritParams auth_params
@@ -150,6 +150,10 @@ db_query_get <- function(
 
 #' Update a SQL Query
 #'
+#' Supply at least one query field. Omitted fields keep their existing values.
+#' `auto_resolve_display_name` controls conflict resolution and cannot be updated
+#' on its own.
+#'
 #' @param id Query id
 #' @inheritParams auth_params
 #' @inheritParams db_query_create
@@ -176,7 +180,9 @@ db_query_update <- function(
   token = db_token(),
   perform_request = TRUE
 ) {
-  run_as_mode <- match.arg(run_as_mode)
+  if (!is.null(run_as_mode)) {
+    run_as_mode <- match.arg(run_as_mode, c("OWNER", "VIEWER"))
+  }
   body <- list(auto_resolve_display_name = auto_resolve_display_name)
   query <- list(
     warehouse_id = warehouse_id,
@@ -190,9 +196,10 @@ db_query_update <- function(
     apply_auto_limit = apply_auto_limit,
     tags = tags
   )
-  # keep non-null values
-  body$query <- purrr::compact(query)
-  # dynamically generate update mask
+  body$query <- purrr::discard(query, is.null)
+  if (!length(body$query)) {
+    cli::cli_abort("Supply at least one query field to update, such as {.arg query_text} or {.arg display_name}.")
+  }
   body$update_mask <- paste(names(body$query), collapse = ",")
 
   req <- db_request(

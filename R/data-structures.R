@@ -1389,11 +1389,12 @@ is.sql_query_task <- function(x) {
 #' @param source Optional location type of the SQL file. When set to `WORKSPACE`,
 #' the SQL file will be retrieved from the local Databricks workspace. When set
 #' to `GIT`, the SQL file will be retrieved from a Git repository defined in
-#' [`git_source()`] If the value is empty, the task will use `GIT` if
-#' [`git_source()`] is defined and `WORKSPACE` otherwise.
+#' [git_source()]. If omitted, Databricks uses `GIT` for a job with a Git
+#' source and `WORKSPACE` otherwise.
 #' @param warehouse_id The canonical identifier of the SQL warehouse.
-#' @param parameters Named list of paramters to be used for each run of this job.
+#' @param parameters Named list of parameters to be used for each run of this job.
 #'
+#' @returns A `SqlFileTask` object for use with [job_task()].
 #' @family Task Objects
 #'
 #' @export
@@ -1403,10 +1404,12 @@ sql_file_task <- function(
   source = NULL,
   parameters = NULL
 ) {
-  source <- match.arg(source, choices = c(NULL, "GIT", "WORKSPACE"))
+  if (!is.null(source)) {
+    source <- match.arg(source, c("GIT", "WORKSPACE"))
+  }
 
   obj <- list(
-    file = list(path = path, source = source),
+    file = purrr::discard(list(path = path, source = source), is.null),
     warehouse_id = warehouse_id,
     parameters = parameters
   )

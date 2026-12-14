@@ -20,10 +20,10 @@ db_query_get(id, host = db_host(), token = db_token(), perform_request = TRUE)
 If \code{perform_request = TRUE}, returns endpoint-specific API output. If \code{FALSE}, returns an \code{httr2_request}.
 }
 \description{
-Returns the repo with the given repo ID.
+Returns the query with the given ID.
 }
 \seealso{
-Other SQL Queries API: 
+Other SQL Queries API:
 \code{\link{db_query_create}()},
 \code{\link{db_query_delete}()},
 \code{\link{db_query_list}()},
