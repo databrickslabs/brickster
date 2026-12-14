@@ -23,7 +23,8 @@
 
 \item{name}{Table name as Id object}
 
-\item{value}{Data frame to write}
+\item{value}{Data frame to write. For inline SQL, split nested data frames
+and matrices with multiple values per row into separate columns.}
 
 \item{overwrite}{If \code{TRUE}, replace the destination in one statement.
 With explicit \code{field.types}, this first loads a managed staging table

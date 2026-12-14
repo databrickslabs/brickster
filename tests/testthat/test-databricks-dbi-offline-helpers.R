@@ -492,6 +492,20 @@ test_that("an inline serialization error leaves an existing table untouched", {
   )
 })
 
+test_that("inline writes cannot recycle ordinary columns against a nested column", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  local_mocked_bindings(
+    db_sql_exec_and_wait = function(...) stop("unexpected SQL execution"),
+    .package = "brickster"
+  )
+  value <- data.frame(id = 1:2, coords = I(matrix(101:104, nrow = 2L)))
+  expect_error(dbWriteTable(con, "target", value, overwrite = TRUE), "one value per row")
+  value$coords <- data.frame(x = 1:2, y = 3:4)
+  expect_error(dbWriteTable(con, "target", value, overwrite = TRUE), "one value per row")
+  value$coords <- I(matrix(101:102, ncol = 1L))
+  expect_identical(db_generate_typed_values_sql(value), "(1, 101), (2, 102)")
+})
+
 test_that("dbWriteTable standard path supports binary columns", {
   con <- make_dbi_test_con(show_progress = FALSE)
   value <- data.frame(id = 1:3)
@@ -520,6 +534,39 @@ test_that("dbWriteTable standard path supports binary columns", {
   ))
 })
 
+test_that("inline SQL preserves row order, NULLs and strings across batch boundaries", {
+  value <- data.frame(sep = seq_len(8200L), collapse = "east")
+  value$collapse[4096:4098] <- c("O'Neil", NA_character_, "a\\b")
+  value$collapse[8192L] <- "\u6771\u4eac"
+  value$payload <- rep(list(NULL), nrow(value))
+  value$payload[[8193L]] <- as.raw(c(0L, 255L))
+
+  labels <- rep("'east'", nrow(value))
+  labels[4096:4098] <- c("'O\\'Neil'", "NULL", "'a\\\\b'")
+  labels[8192L] <- "'\u6771\u4eac'"
+  bytes <- rep("NULL", nrow(value))
+  bytes[8193L] <- "X'00FF'"
+  expected <- paste0("(", value$sep, ", ", labels, ", ", bytes, ")", collapse = ", ")
+  expect_identical(db_generate_typed_values_sql(value), expected)
+})
+
+test_that("inline SQL preserves typed scalar values and SQL NULL", {
+  data <- data.frame(
+    flag = c(TRUE, FALSE, NA),
+    count = c(1L, NA_integer_, 3L),
+    quantity = c(2.5, -1.5, NaN),
+    day = as.Date(c("2026-01-31", NA, "2026-02-01")),
+    item = factor(c("A", "B", NA)),
+    text = c("", "NULL", NA_character_)
+  )
+  expect_identical(db_generate_typed_values_sql(data), paste0(
+    "(TRUE, 1, 2.5, '2026-01-31', 'A', ''), ",
+    "(FALSE, NULL, -1.5, NULL, 'B', 'NULL'), ",
+    "(NULL, 3, NULL, '2026-02-01', NULL, NULL)"
+  ))
+  expect_identical(db_generate_typed_values_sql(data[0, ]), "")
+})
+
 test_that("binary SQL serialization scans columns once", {
   value <- data.frame(id = seq_len(20L))
   value$payload <- rep(list(as.raw(c(0, 255))), nrow(value))
@@ -541,7 +588,7 @@ test_that("binary SQL serialization scans columns once", {
   expect_lte(state$elements_scanned, ncol(value) * nrow(value))
 })
 
-test_that("db_format_typed_value_sql writes POSIXct as epoch microseconds", {
+test_that("inline timestamp columns use epoch microseconds across time zones", {
   instant <- as.POSIXct("2024-07-01 08:00:00.123456", tz = "UTC")
   withr::local_envvar(TZ = "America/New_York")
   withr::local_options(list(digits.secs = 0, scipen = -9))
@@ -550,7 +597,7 @@ test_that("db_format_typed_value_sql writes POSIXct as epoch microseconds", {
     x <- instant
     attr(x, "tzone") <- tz
     expect_identical(
-      db_format_typed_value_sql(x, x),
+      db_format_sql_column(x, is_binary = FALSE),
       "TIMESTAMP_MICROS(1719820800123456)"
     )
   })

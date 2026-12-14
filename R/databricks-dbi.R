@@ -1268,7 +1268,8 @@ db_write_table <- function(
 #' Write a data frame to Databricks table
 #' @param conn A DatabricksConnection object
 #' @param name Table name (character, Id, or SQL)
-#' @param value Data frame to write
+#' @param value Data frame to write. For inline SQL, split nested data frames
+#'   and matrices with multiple values per row into separate columns.
 #' @param overwrite If `TRUE`, replace the destination in one statement.
 #'   With explicit `field.types`, this first loads a managed staging table
 #'   in the same schema and replaces the target with a `DEEP CLONE`. This
@@ -1293,7 +1294,7 @@ setMethod(
 #' Write a data frame to Databricks table (Id method)
 #' @param conn A DatabricksConnection object
 #' @param name Table name as Id object
-#' @param value Data frame to write
+#' @inheritParams dbWriteTable,DatabricksConnection,character,data.frame-method
 #' @param overwrite If `TRUE`, replace the destination in one statement.
 #'   With explicit `field.types`, this first loads a managed staging table
 #'   in the same schema and replaces the target with a `DEEP CLONE`. This
@@ -1318,7 +1319,7 @@ setMethod(
 #' Write table to Databricks (AsIs name signature)
 #' @param conn DatabricksConnection object
 #' @param name Table name as AsIs object (from I())
-#' @param value Data frame to write
+#' @inheritParams dbWriteTable,DatabricksConnection,character,data.frame-method
 #' @param overwrite If `TRUE`, replace the destination in one statement.
 #'   With explicit `field.types`, this first loads a managed staging table
 #'   in the same schema and replaces the target with a `DEEP CLONE`. This
@@ -1440,45 +1441,59 @@ db_create_table_from_data <- function(
 #' Generate type-aware VALUES SQL from data frame
 #' @keywords internal
 db_generate_typed_values_sql <- function(data) {
-  binary_cols <- purrr::map_lgl(data, db_is_binary_column)
-
-  # Convert each row to SQL values with proper typing
-  row_values <- purrr::pmap_chr(data, function(...) {
-    row <- list(...)
-    values <- purrr::imap_chr(row, function(val, col_name) {
-      db_format_typed_value_sql(val, data[[col_name]], binary_cols[[col_name]])
-    })
-    paste0("(", paste(values, collapse = ", "), ")")
-  })
-
-  paste(row_values, collapse = ", ")
-}
-
-# Format a single R value for inline SQL VALUES.
-db_format_typed_value_sql <- function(
-  val,
-  col_data,
-  is_binary = db_is_binary_column(col_data)
-) {
-  if (db_is_missing_sql_value(val)) {
-    "NULL"
-  } else if (is_binary) {
-    db_binary_literal(val)
-  } else if (inherits(col_data, "POSIXct")) {
-    db_timestamp_literal(val)
-  } else if (is.logical(col_data)) {
-    if (as.logical(val)) "TRUE" else "FALSE"
-  } else if (is.numeric(col_data)) {
-    # Don't quote numeric values to preserve type
-    as.character(val)
-  } else {
-    db_escape_string_literal(as.character(val))
+  n <- nrow(data)
+  if (!n) return("")
+  if (!ncol(data)) cli::cli_abort("Inline writes require at least one column.")
+  if (purrr::some(data, \(x) is.data.frame(x) || length(x) != n)) {
+    cli::cli_abort(c(
+      "Inline writes require one value per row in each column.",
+      "i" = "Split matrix and nested data frame columns into separate columns."
+    ))
   }
+  binary <- purrr::map_lgl(data, db_is_binary_column)
+
+  # Bound intermediate vectors on wide inputs. All batches still form one
+  # SQL statement so partial batches cannot be committed independently.
+  batch_size <- min(4096L, max(1L, 32768L %/% ncol(data)))
+  batches <- purrr::map_chr(seq.int(1L, n, by = batch_size), function(first) {
+    batch <- data
+    if (n > batch_size) {
+      rows <- seq.int(first, min(first + batch_size - 1L, n))
+      batch <- purrr::map(data, \(x) x[rows])
+    }
+    columns <- purrr::map2(batch, binary, db_format_sql_column)
+
+    # Interleave separators and columns to avoid a second copy of each row.
+    parts <- rep(list(", "), 2L * length(columns) + 1L)
+    parts[2L * seq_along(columns)] <- columns
+    parts[[1L]] <- "("
+    parts[[length(parts)]] <- ")"
+    do.call(paste0, c(parts, list(collapse = ", ")))
+  })
+  paste(batches, collapse = ", ")
 }
 
-# Check whether a row value should be rendered as SQL NULL.
-db_is_missing_sql_value <- function(val) {
-  is.null(val) || (length(val) == 1L && is.na(val))
+db_format_sql_column <- function(x, is_binary) {
+  if (is_binary || is.list(x)) {
+    return(purrr::map_chr(x, function(value) {
+      if (is.null(value) || (length(value) == 1L && is.na(value))) return("NULL")
+      if (is_binary) return(db_binary_literal(value))
+      if (length(value) != 1L) {
+        cli::cli_abort("Use a staging volume to write nested values.")
+      }
+      db_escape_string_literal(as.character(value))
+    }))
+  }
+
+  if (inherits(x, "POSIXct")) {
+    out <- db_timestamp_literal(x)
+  } else if (is.logical(x) || is.numeric(x)) {
+    out <- as.character(x)
+  } else {
+    return(db_escape_string_literal(as.character(x)))
+  }
+  out[is.na(x)] <- "NULL"
+  out
 }
 
 # Format raw bytes as a Databricks binary literal.
@@ -1499,14 +1514,12 @@ db_timestamp_literal <- function(val) {
 #' Escape string literals for inline SQL VALUES
 #' @keywords internal
 db_escape_string_literal <- function(val) {
-  if (is.na(val)) {
-    return("NULL")
-  }
-
   # Spark SQL accepts backslash-escaped quotes; escape backslashes first
   escaped <- gsub("\\", "\\\\", val, fixed = TRUE)
   escaped <- gsub("'", "\\'", escaped, fixed = TRUE)
-  paste0("'", escaped, "'")
+  out <- paste0("'", escaped, "'")
+  out[is.na(val)] <- "NULL"
+  out
 }
 
 #' Check if volume method should be used
@@ -1694,7 +1707,7 @@ db_append_table <- function(conn, name, value, ..., row.names = FALSE) {
 #' Append rows to an existing Databricks table
 #' @param conn A DatabricksConnection object
 #' @param name Table name (character, Id, or SQL)
-#' @param value Data frame to append
+#' @inheritParams dbWriteTable,DatabricksConnection,character,data.frame-method
 #' @param ... Additional arguments
 #' @param row.names If `TRUE`, preserve row names as a column
 #' @returns `TRUE` invisibly on success
@@ -1708,7 +1721,7 @@ setMethod(
 #' Append rows to an existing Databricks table (Id method)
 #' @param conn A DatabricksConnection object
 #' @param name Table name as Id object
-#' @param value Data frame to append
+#' @inheritParams dbWriteTable,DatabricksConnection,character,data.frame-method
 #' @param ... Additional arguments
 #' @param row.names If `TRUE`, preserve row names as a column
 #' @returns `TRUE` invisibly on success

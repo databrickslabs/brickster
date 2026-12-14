@@ -11,7 +11,8 @@
 
 \item{name}{Table name (character, Id, or SQL)}
 
-\item{value}{Data frame to append}
+\item{value}{Data frame to write. For inline SQL, split nested data frames
+and matrices with multiple values per row into separate columns.}
 
 \item{...}{Additional arguments}
 
