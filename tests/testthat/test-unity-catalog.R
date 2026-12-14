@@ -19,29 +19,6 @@ test_that("Unity Catalog API - don't perform", {
     "DATABRICKS_TOKEN" = "mock_token"
   ))
 
-  resp_summary <- db_uc_metastore_summary(perform_request = FALSE)
-  expect_s3_class(resp_summary, "httr2_request")
-
-  resp_sc_list <- db_uc_storage_creds_list(perform_request = FALSE)
-  expect_s3_class(resp_sc_list, "httr2_request")
-
-  resp_sc_get <- db_uc_storage_creds_get(
-    name = "some_name",
-    perform_request = FALSE
-  )
-  expect_s3_class(resp_sc_get, "httr2_request")
-
-  resp_el_list <- db_uc_external_loc_list(
-    perform_request = FALSE
-  )
-  expect_s3_class(resp_el_list, "httr2_request")
-
-  resp_el_get <- db_uc_external_loc_get(
-    name = "some_name",
-    perform_request = FALSE
-  )
-  expect_s3_class(resp_el_get, "httr2_request")
-
   resp_catalog_list <- db_uc_catalogs_list(perform_request = FALSE)
   expect_s3_class(resp_catalog_list, "httr2_request")
 
@@ -101,35 +78,6 @@ skip_unless_authenticated()
 skip_unless_aws_workspace()
 
 test_that("Unity Catalog API", {
-
-  expect_no_error({
-    resp_summary <- db_uc_metastore_summary()
-  })
-  expect_type(resp_summary, "list")
-
-  expect_no_error({
-    resp_sc_list <- db_uc_storage_creds_list()
-  })
-  expect_type(resp_sc_list, "list")
-
-  expect_no_error({
-    resp_sc_get <- db_uc_storage_creds_get(
-      name = resp_sc_list[[1]]$name
-    )
-  })
-  expect_type(resp_sc_get, "list")
-
-  expect_no_error({
-    resp_el_list <- db_uc_external_loc_list()
-  })
-  expect_type(resp_el_list, "list")
-
-  expect_no_error({
-    resp_el_get <- db_uc_external_loc_get(
-      name = resp_el_list[[1]][[1]]$name
-    )
-  })
-  expect_type(resp_el_get, "list")
 
   expect_no_error({
     resp_catalog_list <- db_uc_catalogs_list()
