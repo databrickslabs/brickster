@@ -14,8 +14,7 @@ db_volume_read(
 )
 }
 \arguments{
-\item{path}{Absolute path of the file in the Files API, omitting the initial
-slash.}
+\item{path}{Absolute path in a Unity Catalog volume, starting with \verb{/Volumes/}.}
 
 \item{destination}{Path to write downloaded file to.}
 
@@ -29,13 +28,14 @@ slash.}
 \item{progress}{If \code{TRUE}, show progress bar for file operations (default: \code{TRUE} for uploads/downloads, \code{FALSE} for other operations)}
 }
 \value{
-If \code{perform_request = TRUE}, returns endpoint-specific API output. If \code{FALSE}, returns an \code{httr2_request}.
+The \code{destination} path after a successful download. If
+\code{perform_request = FALSE}, returns an \code{httr2_request}.
 }
 \description{
 Return the contents of a file within a volume (up to 5GiB).
 }
 \seealso{
-Other Volumes FileSystem API: 
+Other Volumes FileSystem API:
 \code{\link{db_volume_delete}()},
 \code{\link{db_volume_dir_create}()},
 \code{\link{db_volume_dir_delete}()},

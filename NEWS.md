@@ -1,5 +1,7 @@
 # brickster (development version)
 
+-   Empty or malformed JSON error responses preserve the HTTP status or the server's response text.
+-   Recursive `db_volume_dir_delete()` stops on a failed child deletion and reports the original error.
 -   `get_and_start_warehouse()` reports failed starts, including a return to `STOPPED` after `STARTING`.
 -   `get_and_start_warehouse()`, `get_and_start_cluster()` and `wait_for_lib_installs()` stop polling after 20 minutes by default. Pass `poll_timeout = Inf` to wait indefinitely.
 -   `get_and_start_cluster()` avoids starting a cluster that is terminating or in an error state.

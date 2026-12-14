@@ -13,7 +13,6 @@
 #' @family Request Helpers
 #'
 #' @returns request
-#' @import httr2
 db_request <- function(
   endpoint,
   method,
@@ -36,7 +35,6 @@ db_request <- function(
   user_agent_str <- paste0("brickster/", utils::packageVersion("brickster"))
 
   req <- httr2::request(base_url = url) |>
-    httr2::req_headers("User-Agent" = user_agent_str) |>
     httr2::req_user_agent(string = user_agent_str) |>
     httr2::req_url_path_append(endpoint) |>
     httr2::req_method(method) |>
@@ -100,12 +98,11 @@ db_req_error_body <- function(resp) {
   content_type <- httr2::resp_content_type(resp)
 
   if (identical(content_type, "application/json")) {
-    json <- httr2::resp_body_json(resp)
-
-    # if there is "message":
-    if ("message" %in% names(json)) {
-      return(paste(json$error_code, json$message, sep = ": "))
-    } else {
+    json <- tryCatch(httr2::resp_body_json(resp), error = function(cnd) NULL)
+    if (is.list(json) && rlang::is_string(json$message)) {
+      return(paste(c(json$error_code, json$message), collapse = ": "))
+    }
+    if (length(json) > 0L) {
       return(paste(json, collapse = " "))
     }
   }
@@ -129,10 +126,7 @@ db_req_error_body <- function(resp) {
 #'
 #' @family Request Helpers
 db_perform_request <- function(req, ...) {
-  req |>
-    httr2::req_error(body = db_req_error_body) |>
-    httr2::req_perform() |>
-    httr2::resp_body_json(...)
+  httr2::resp_body_json(db_perform_response(req), ...)
 }
 
 #' Perform Databricks API Request and Return Response

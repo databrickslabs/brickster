@@ -679,6 +679,44 @@ test_that("recursive volume deletion lists all pages before deleting contents", 
   ))
 })
 
+test_that("recursive deletion stops on a child deletion error and ignores unrelated metadata", {
+  state <- new.env(parent = emptyenv())
+  state$deletes <- character()
+  local_mocked_bindings(
+    db_volume_list = function(...) list(
+      metadata = list(list(name = "ignore.txt")),
+      contents = list(list(name = "locked.txt"), list(name = "next.txt"))
+    ),
+    db_volume_action = function(path, ...) {
+      state$deletes <- c(state$deletes, as.character(path))
+      if (endsWith(path, "/locked.txt")) stop("Permission denied for locked.txt")
+      TRUE
+    },
+    .package = "brickster"
+  )
+
+  expect_error(
+    db_volume_dir_delete("/Volumes/c/s/v", recursive = TRUE, host = "mock_host", token = "mock_token"),
+    "Permission denied for locked.txt"
+  )
+  expect_identical(state$deletes, "/Volumes/c/s/v/locked.txt")
+})
+
+test_that("a negative deletion result stops recursive deletion before the parent", {
+  local_mocked_bindings(
+    db_volume_list = function(...) list(contents = list(list(name = "child.txt"))),
+    db_volume_action = function(path, ...) {
+      expect_identical(as.character(path), "/Volumes/c/s/v/child.txt")
+      FALSE
+    },
+    .package = "brickster"
+  )
+  expect_error(
+    db_volume_dir_delete("/Volumes/c/s/v", recursive = TRUE, host = "mock_host", token = "mock_token"),
+    "Could not delete.*child.txt"
+  )
+})
+
 test_that("volume directory traversal rejects repeated page tokens", {
   local_mocked_bindings(
     db_volume_list = function(...) list(contents = list(), next_page_token = "again"),

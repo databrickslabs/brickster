@@ -207,88 +207,18 @@ test_that("volume upload query parameters are separate from the encoded path", {
   )
 })
 
-test_that("db_volume_upload_dir - don't perform", {
-  
-  withr::local_envvar(c(
-    "DATABRICKS_HOST" = "http://mock_host",
-    "DATABRICKS_TOKEN" = "mock_token"
-  ))
-  
-  # Create temporary directory with test files
-  temp_dir <- withr::local_tempdir()
-  subdir <- file.path(temp_dir, "subdir")
-  dir.create(subdir)
-  
-  # Create test files
-  writeLines("test content 1", file.path(temp_dir, "file1.txt"))
-  writeLines("test content 2", file.path(temp_dir, "file2.txt"))
-  writeLines("test content 3", file.path(subdir, "file3.txt"))
-  
-  valid_volume_path <- "/Volumes/catalog/schema/volume/"
-  
-  # Test that function executes without error (will fail at HTTP request stage in test environment)
+test_that("volume directory transfers reject invalid paths before sending requests", {
+  local_dir <- withr::local_tempdir()
+  local_file <- withr::local_tempfile(lines = "x")
+  volume <- "/Volumes/catalog/schema/volume/"
+
   expect_error(
-    db_volume_upload_dir(
-      local_dir = temp_dir,
-      volume_dir = valid_volume_path
-    )
-  )
-  
-  # Test with non-existent directory
-  expect_error(
-    db_volume_upload_dir(
-      local_dir = "/path/that/does/not/exist",
-      volume_dir = valid_volume_path
-    ),
+    db_volume_upload_dir(fs::path(local_dir, "missing"), volume),
     "Local directory does not exist"
   )
-  
-  # Test with invalid volume path
-  expect_error(
-    db_volume_upload_dir(
-      local_dir = temp_dir,
-      volume_dir = "/invalid/path"
-    )
-  )
-  
-})
-
-test_that("db_volume_download_dir - don't perform", {
-  
-  withr::local_envvar(c(
-    "DATABRICKS_HOST" = "http://mock_host",
-    "DATABRICKS_TOKEN" = "mock_token"
-  ))
-  
-  local_download_dir <- withr::local_tempdir()
-  valid_volume_path <- "/Volumes/catalog/schema/volume/"
-  
-  # Test that function executes without error (will fail at HTTP request stage in test environment)
-  expect_error(
-    db_volume_download_dir(
-      volume_dir = valid_volume_path,
-      local_dir = local_download_dir
-    )
-  )
-  
-  # Test with invalid volume path
-  expect_error(
-    db_volume_download_dir(
-      volume_dir = "/invalid/path",
-      local_dir = local_download_dir
-    )
-  )
-  
-  # Test with local path that is a file
-  local_file <- withr::local_tempfile(lines = "x")
-  expect_error(
-    db_volume_download_dir(
-      volume_dir = valid_volume_path,
-      local_dir = local_file
-    ),
-    "is not a directory"
-  )
-  
+  expect_error(db_volume_upload_dir(local_dir, "/invalid/path"), "must start with")
+  expect_error(db_volume_download_dir("/invalid/path", local_dir), "must start with")
+  expect_error(db_volume_download_dir(volume, local_file), "is not a directory")
 })
 
 test_that("volume directory listing supports page query parameters", {

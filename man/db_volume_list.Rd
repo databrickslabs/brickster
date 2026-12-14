@@ -14,8 +14,7 @@ db_volume_list(
 )
 }
 \arguments{
-\item{path}{Absolute path of the file in the Files API, omitting the initial
-slash.}
+\item{path}{Absolute path in a Unity Catalog volume, starting with \verb{/Volumes/}.}
 
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
@@ -39,7 +38,7 @@ If \code{perform_request = TRUE}, returns one API response page, including
 Volume FileSystem List Directory Contents
 }
 \seealso{
-Other Volumes FileSystem API: 
+Other Volumes FileSystem API:
 \code{\link{db_volume_delete}()},
 \code{\link{db_volume_dir_create}()},
 \code{\link{db_volume_dir_delete}()},
