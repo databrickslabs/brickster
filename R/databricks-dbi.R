@@ -632,80 +632,59 @@ setMethod("dbListTables", "DatabricksConnection", function(conn, ...) {
   }
 })
 
+db_table_exists <- function(conn, name) {
+  db_assert_valid_conn(conn)
+  sql <- paste("DESCRIBE TABLE", db_table_identifier(conn, name))
+  tryCatch(
+    {
+      dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE)
+      TRUE
+    },
+    brickster_sql_error = function(e) {
+      if (identical(e$sql_state, "42P01")) return(FALSE)
+      stop(e)
+    }
+  )
+}
+
 #' Check if table exists in Databricks
 #' @param conn A DatabricksConnection object
-#' @param name Table name to check
+#' @param name Table name to check. Use `schema.table`, `catalog.schema.table`
+#'   or [DBI::Id()] for a qualified table name.
 #' @param ... Additional arguments (ignored)
-#' @returns `TRUE` if table exists, `FALSE` otherwise
+#' @returns `TRUE` if the table exists or `FALSE` if the warehouse reports a
+#'   missing table or view. Other errors, including permission failures, propagate.
 #' @export
 setMethod(
   "dbExistsTable",
   signature = c(conn = "DatabricksConnection", name = "character"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    # Clean table name - remove quotes if present
-    clean_name <- db_clean_table_name(name)
-
-    # Use DESCRIBE TABLE to check existence
-    tryCatch(
-      {
-        sql <- paste0("DESCRIBE TABLE ", clean_name)
-        dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE)
-        TRUE
-      },
-      error = function(e) {
-        FALSE
-      }
-    )
-  }
+  function(conn, name, ...) db_table_exists(conn, name)
 )
 
 #' Check if table exists (Id method)
 #' @param conn A DatabricksConnection object
 #' @param name Table name as Id object
 #' @param ... Additional arguments (ignored)
-#' @returns `TRUE` if table exists, `FALSE` otherwise
+#' @returns `TRUE` if the table exists or `FALSE` if the warehouse reports a
+#'   missing table or view. Other errors, including permission failures, propagate.
 #' @export
 setMethod(
   "dbExistsTable",
   signature = c(conn = "DatabricksConnection", name = "Id"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    # Convert Id to quoted string
-    quoted_name <- dbQuoteIdentifier(conn, name)
-
-    # Use DESCRIBE TABLE to check existence
-    tryCatch(
-      {
-        sql <- paste0("DESCRIBE TABLE ", quoted_name)
-        dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE)
-        TRUE
-      },
-      error = function(e) {
-        FALSE
-      }
-    )
-  }
+  function(conn, name, ...) db_table_exists(conn, name)
 )
 
 #' Check if table exists (AsIs method)
 #' @param conn A DatabricksConnection object
 #' @param name Table name as AsIs object (from I())
 #' @param ... Additional arguments (ignored)
-#' @returns `TRUE` if table exists, `FALSE` otherwise
+#' @returns `TRUE` if the table exists or `FALSE` if the warehouse reports a
+#'   missing table or view. Other errors, including permission failures, propagate.
 #' @export
 setMethod(
   "dbExistsTable",
   signature = c(conn = "DatabricksConnection", name = "AsIs"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    # Convert AsIs to character and use the character method
-    char_name <- as.character(name)
-    dbExistsTable(conn, char_name)
-  }
+  function(conn, name, ...) db_table_exists(conn, name)
 )
 
 #' Remove a Databricks table
@@ -720,10 +699,9 @@ setMethod(
   function(conn, name, ...) {
     db_assert_valid_conn(conn)
 
-    # Clean table name - remove quotes if present
-    clean_name <- db_clean_table_name(name)
+    quoted_name <- db_table_identifier(conn, name)
 
-    sql <- paste0("DROP TABLE ", clean_name)
+    sql <- paste0("DROP TABLE ", quoted_name)
     dbExecute(conn, sql)
     invisible(TRUE)
   }
@@ -741,8 +719,7 @@ setMethod(
   function(conn, name, ...) {
     db_assert_valid_conn(conn)
 
-    # Convert Id to quoted string
-    quoted_name <- dbQuoteIdentifier(conn, name)
+    quoted_name <- db_table_identifier(conn, name)
 
     sql <- paste0("DROP TABLE ", quoted_name)
     dbExecute(conn, sql)
@@ -780,10 +757,9 @@ setMethod(
   function(conn, name, ...) {
     db_assert_valid_conn(conn)
 
-    # Clean table name - remove quotes if present
-    clean_name <- db_clean_table_name(name)
+    quoted_name <- db_table_identifier(conn, name)
 
-    sql <- paste0("SELECT * FROM ", clean_name)
+    sql <- paste0("SELECT * FROM ", quoted_name)
     dbGetQuery(conn, sql, ...)
   }
 )
@@ -800,8 +776,7 @@ setMethod(
   function(conn, name, ...) {
     db_assert_valid_conn(conn)
 
-    # Convert Id to quoted string
-    quoted_name <- dbQuoteIdentifier(conn, name)
+    quoted_name <- db_table_identifier(conn, name)
 
     sql <- paste0("SELECT * FROM ", quoted_name)
     dbGetQuery(conn, sql, ...)
@@ -847,12 +822,11 @@ setMethod(
       )
     }
 
-    # Clean table name - remove quotes if present
-    clean_name <- db_clean_table_name(name)
+    quoted_name <- db_table_identifier(conn, name)
     fields_info <- db_prepare_create_table_fields(fields)
     db_create_table_from_data(
       conn,
-      clean_name,
+      quoted_name,
       fields_info$value,
       fields_info$field_types,
       temporary = temporary,
@@ -883,8 +857,7 @@ setMethod(
       )
     }
 
-    # Convert Id to quoted string
-    quoted_name <- dbQuoteIdentifier(conn, name)
+    quoted_name <- db_table_identifier(conn, name)
     fields_info <- db_prepare_create_table_fields(fields)
     db_create_table_from_data(
       conn,
@@ -954,11 +927,10 @@ setMethod(
   function(conn, name, ...) {
     db_assert_valid_conn(conn)
 
-    # Clean table name - remove quotes if present
-    clean_name <- db_clean_table_name(name)
+    quoted_name <- db_table_identifier(conn, name)
 
     # DESCRIBE TABLE also returns partition and clustering rows
-    sql <- paste0("SELECT * FROM ", clean_name, " LIMIT 0")
+    sql <- paste0("SELECT * FROM ", quoted_name, " LIMIT 0")
     result <- db_sql_query(
       warehouse_id = conn@warehouse_id,
       statement = sql,
@@ -1064,10 +1036,25 @@ warehouse_id_from_http_path <- function(http_path) {
   sub("^/sql/1\\.0/warehouses/", "", http_path)
 }
 
-#' Clean table name input
-#' @keywords internal
-db_clean_table_name <- function(name) {
-  gsub('^\"|\"$', '', name)
+db_table_identifier <- function(conn, name) {
+  if (inherits(name, "Id")) return(dbQuoteIdentifier(conn, name))
+  if (length(name) != 1L || is.na(name) || !nzchar(trimws(name))) {
+    cli::cli_abort("{.arg name} must be a single non-empty table name.")
+  }
+  if (inherits(name, "SQL")) return(name)
+
+  # Accept fully quoted table paths, including escaped backticks.
+  if (grepl("^`([^`]|``)+`(\\.`([^`]|``)+`){0,2}$", name)) {
+    return(DBI::SQL(name))
+  }
+  name <- sub('^"(.*)"$', '\\1', as.character(name))
+  # Only table methods can interpret two parts as schema.table. dbplyr
+  # also calls dbQuoteIdentifier() on column names such as "price.usd".
+  if (grepl("^[^.]+\\.[^.]+$", name)) {
+    parts <- strsplit(name, ".", fixed = TRUE)[[1]]
+    return(dbQuoteIdentifier(conn, DBI::Id(schema = parts[[1]], table = parts[[2]])))
+  }
+  dbQuoteIdentifier(conn, name)
 }
 
 # Check whether an R column represents Databricks binary values.
@@ -1148,9 +1135,17 @@ db_prepare_create_table_fields <- function(fields) {
 
 # Identifier Quoting Methods ----------------------------------------------------
 
+# Column names and individual Id components can contain literal dots.
+db_quote_identifier_parts <- function(x) {
+  if (anyNA(x)) cli::cli_abort("Identifiers cannot be missing.")
+  paste0("`", gsub("`", "``", x, fixed = TRUE), "`")
+}
+
 #' Quote identifiers for Databricks SQL
 #' @param conn A DatabricksConnection object
-#' @param x Character vector of identifiers to quote
+#' @param x Character vector of identifiers to quote. Three-part names are
+#'   interpreted as `catalog.schema.table`. Use [DBI::Id()] to specify
+#'   components explicitly, including names that contain literal dots.
 #' @param ... Additional arguments (ignored)
 #' @returns SQL object with quoted identifiers
 #' @export
@@ -1158,22 +1153,12 @@ setMethod(
   "dbQuoteIdentifier",
   signature("DatabricksConnection", "character"),
   function(conn, x, ...) {
-    # Handle each element of the character vector
-    quoted <- purrr::map_chr(x, function(single_x) {
-      # Check if this is a three-part name (catalog.schema.table)
-      if (grepl("^[^.]+\\.[^.]+\\.[^.]+$", single_x)) {
-        # Split into parts and quote each separately
-        parts <- strsplit(single_x, ".", fixed = TRUE)[[1]]
-        if (length(parts) == 3) {
-          quoted_parts <- paste0("`", parts, "`")
-          paste(quoted_parts, collapse = ".")
-        } else {
-          # Fallback to simple quoting
-          paste0("`", single_x, "`")
-        }
+    quoted <- purrr::map_chr(x, function(identifier) {
+      if (grepl("^[^.]+\\.[^.]+\\.[^.]+$", identifier)) {
+        parts <- strsplit(identifier, ".", fixed = TRUE)[[1]]
+        paste(db_quote_identifier_parts(parts), collapse = ".")
       } else {
-        # Simple identifiers - wrap in backticks
-        paste0("`", single_x, "`")
+        db_quote_identifier_parts(identifier)
       }
     })
     DBI::SQL(quoted)
@@ -1205,9 +1190,7 @@ setMethod(
   "dbQuoteIdentifier",
   signature("DatabricksConnection", "Id"),
   function(conn, x, ...) {
-    # Handle schema.table identifiers
-    names <- purrr::map_chr(x@name, \(x) paste0("`", x, "`"))
-    DBI::SQL(paste(names, collapse = "."))
+    DBI::SQL(paste(db_quote_identifier_parts(x@name), collapse = "."))
   }
 )
 
@@ -1280,7 +1263,7 @@ setMethod(
     }
 
     # Quote table name
-    quoted_name <- dbQuoteIdentifier(conn, name)
+    quoted_name <- db_table_identifier(conn, name)
 
     # Use staging_volume from connection if not provided
     if (!is.null(staging_volume)) {
@@ -1401,8 +1384,7 @@ setMethod(
       )
     }
 
-    # Get proper quoted name for Id object
-    quoted_name <- dbQuoteIdentifier(conn, name)
+    quoted_name <- db_table_identifier(conn, name)
 
     # Determine staging volume to use
     effective_staging_volume <- staging_volume
@@ -1592,7 +1574,7 @@ db_create_table_from_data <- function(
   }
 
   # Build column definitions
-  col_names <- purrr::map_chr(names(value), \(x) dbQuoteIdentifier(conn, x))
+  col_names <- db_quote_identifier_parts(names(value))
   col_defs <- paste(col_names, col_types, collapse = ", ")
 
   # Create table
@@ -1726,7 +1708,7 @@ db_create_table_as_select_values <- function(
 #' @keywords internal
 db_append_with_select_values <- function(conn, quoted_name, value) {
   # Get column names with proper quoting
-  col_names <- purrr::map_chr(names(value), \(x) dbQuoteIdentifier(conn, x))
+  col_names <- db_quote_identifier_parts(names(value))
   col_list <- paste(col_names, collapse = ", ")
 
   # Generate VALUES clause with type-aware formatting
@@ -1951,7 +1933,7 @@ db_write_table_volume <- function(
   )
   if (append || has_field_types) {
     # INSERT converts Parquet values to the target types; COPY INTO does not.
-    columns <- paste(dbQuoteIdentifier(conn, names(value)), collapse = ", ")
+    columns <- paste(db_quote_identifier_parts(names(value)), collapse = ", ")
     write_sql <- paste0(
       "INSERT INTO ", quoted_name, " (", columns, ") ", read_sql
     )

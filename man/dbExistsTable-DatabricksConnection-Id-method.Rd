@@ -14,7 +14,8 @@
 \item{...}{Additional arguments (ignored)}
 }
 \value{
-\code{TRUE} if table exists, \code{FALSE} otherwise
+\code{TRUE} if the table exists or \code{FALSE} if the warehouse reports a
+missing table or view. Other errors, including permission failures, propagate.
 }
 \description{
 Check if table exists (Id method)

@@ -654,7 +654,7 @@ test_that("dbListTables uses connection context when generating SQL", {
 test_that("dbListFields uses a zero-row query", {
   local_mocked_bindings(
     db_sql_query = function(statement, ...) {
-      expect_identical(statement, "SELECT * FROM t LIMIT 0")
+      expect_identical(statement, "SELECT * FROM `t` LIMIT 0")
       tibble::tibble(id = integer())
     },
     .package = "brickster"
@@ -685,9 +685,9 @@ test_that("dbRemoveTable and dbReadTable support character, Id, and AsIs inputs"
   dbRemoveTable(con, DBI::Id(catalog = "c", schema = "s", table = "t"))
   dbRemoveTable(con, I("asis_tbl"))
 
-  expect_identical(state$drop_sql[[1]], "DROP TABLE tbl_char")
+  expect_identical(state$drop_sql[[1]], "DROP TABLE `tbl_char`")
   expect_match(state$drop_sql[[2]], "DROP TABLE `c`\\.`s`\\.`t`")
-  expect_identical(state$drop_sql[[3]], "DROP TABLE asis_tbl")
+  expect_identical(state$drop_sql[[3]], "DROP TABLE `asis_tbl`")
 
   out_char <- dbReadTable(con, '"tbl_char"')
   out_id <- dbReadTable(con, DBI::Id(catalog = "c", schema = "s", table = "t"))
@@ -696,9 +696,9 @@ test_that("dbRemoveTable and dbReadTable support character, Id, and AsIs inputs"
   expect_identical(out_char$x, 1L)
   expect_identical(out_id$x, 2L)
   expect_identical(out_asis$x, 3L)
-  expect_identical(state$read_sql[[1]], "SELECT * FROM tbl_char")
+  expect_identical(state$read_sql[[1]], "SELECT * FROM `tbl_char`")
   expect_match(state$read_sql[[2]], "SELECT \\* FROM `c`\\.`s`\\.`t`")
-  expect_identical(state$read_sql[[3]], "SELECT * FROM asis_tbl")
+  expect_identical(state$read_sql[[3]], "SELECT * FROM `asis_tbl`")
 })
 
 test_that("query execution DBI methods dispatch expected options", {
@@ -1116,4 +1116,96 @@ test_that("db_write_table_volume executes append flow when append is TRUE", {
 
   expect_match(state$sql, "INSERT INTO `tbl` (`x`) SELECT * FROM READ_FILES(", fixed = TRUE)
   expect_identical(state$deleted, state$uploaded)
+})
+
+test_that("dbExistsTable recognises missing tables on submission and after polling", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$poll <- FALSE
+  missing <- list(status = list(
+    state = "FAILED", sql_state = "42P01",
+    error = list(error_code = "BAD_REQUEST", message = "Table missing")
+  ))
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) {
+      if (state$poll) list(status = list(state = "PENDING"), statement_id = "id") else missing
+    },
+    db_sql_exec_status = function(...) missing,
+    .package = "brickster"
+  )
+
+  expect_false(dbExistsTable(con, "missing"))
+  state$poll <- TRUE
+  expect_false(dbExistsTable(con, DBI::Id(schema = "s", table = "missing")))
+  expect_false(dbExistsTable(con, I("s.missing")))
+})
+
+test_that("failed table lookups prevent writes and preserve the warehouse error", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$queries <- character()
+  state$timeout <- FALSE
+  local_mocked_bindings(
+    db_sql_exec_query = function(statement, ...) {
+      state$queries <- c(state$queries, statement)
+      if (state$timeout) stop("Request timed out")
+      list(status = list(
+        state = "FAILED", sql_state = "42501",
+        error = list(error_code = "BAD_REQUEST", message = "Access denied for {table}")
+      ))
+    },
+    .package = "brickster"
+  )
+
+  err <- expect_error(dbWriteTable(con, "restricted", data.frame(id = 1L)),
+                      "Access denied for \\{table\\}", class = "brickster_sql_error")
+  expect_identical(err$sql_state, "42501")
+  state$timeout <- TRUE
+  expect_error(dbWriteTable(con, DBI::Id(table = "restricted"), data.frame(id = 1L)),
+               "Request timed out")
+  expect_identical(state$queries, rep("DESCRIBE TABLE `restricted`", 2))
+})
+
+test_that("table methods use the same quoted name and preserve literal column names", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$sql <- character()
+  local_mocked_bindings(
+    db_sql_query = function(statement, ...) {
+      state$sql <- c(state$sql, statement)
+      data.frame(x = 1L)
+    },
+    db_sql_exec_and_wait = function(statement, ...) {
+      state$sql <- c(state$sql, statement)
+      list(manifest = list(total_row_count = 0L))
+    },
+    .package = "brickster"
+  )
+
+  table <- "my schema.order`s"
+  name <- "`my schema`.`order``s`"
+  field <- "`a.b``c`"
+  input <- data.frame(x = 1L)
+  names(input) <- "a.b`c"
+  expect_true(dbExistsTable(con, table))
+  expect_identical(dbListFields(con, table), "x")
+  expect_equal(dbReadTable(con, table)$x, 1L)
+  expect_true(dbCreateTable(con, table, input))
+  expect_true(dbWriteTable(con, table, input, append = TRUE))
+  expect_true(dbRemoveTable(con, table))
+  expect_identical(state$sql, c(
+    paste("DESCRIBE TABLE", name),
+    paste("SELECT * FROM", name, "LIMIT 0"),
+    paste("SELECT * FROM", name),
+    paste0("CREATE TABLE ", name, " (", field, " INT)"),
+    paste("DESCRIBE TABLE", name),
+    paste0("INSERT INTO ", name, " (", field, ") VALUES (1)"),
+    paste("DROP TABLE", name)
+  ))
+  expect_true(dbExistsTable(con, DBI::SQL(name)))
+  expect_true(dbExistsTable(con, DBI::Id(schema = "my schema", table = "order`s")))
+  expect_true(dbExistsTable(con, name))
+  expect_identical(tail(state$sql, 3), rep(paste("DESCRIBE TABLE", name), 3))
+  expect_error(dbRemoveTable(con, c("a", "b")), "single")
+  expect_error(dbExistsTable(con, NA_character_), "single")
 })
