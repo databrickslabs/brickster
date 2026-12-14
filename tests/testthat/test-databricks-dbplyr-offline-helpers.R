@@ -84,7 +84,9 @@ test_that("saving and analyzing tables use the same qualified identifiers as DBI
   con <- make_test_con()
   names <- list(
     "sales.orders", DBI::Id(schema = "sales", table = "orders"),
-    dbplyr::in_schema("sales", "orders"), DBI::SQL("`sales`.`orders`")
+    dbplyr::in_schema("sales", "orders"), DBI::SQL("`sales`.`orders`"),
+    dbplyr::as_table_path(dbplyr::in_schema("sales", "orders"), con),
+    dbplyr::ident_q("`sales`.`orders`")
   )
   purrr::walk(names, function(name) {
     sql <- dbplyr::sql_query_save(con, "SELECT 1", name, temporary = FALSE)

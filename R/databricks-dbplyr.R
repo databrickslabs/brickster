@@ -46,21 +46,10 @@ sql_translation.DatabricksConnection <- function(con) {
 
 # Database-Specific SQL Methods -------------------------------------------------
 
-# Before dbplyr 2.5, table descriptors use escape() and tbl() cannot take I().
-dbplyr_has_table_paths <- function() {
-  "as_table_path" %in% getNamespaceExports("dbplyr")
-}
-
 # Resolve dbplyr's own table descriptors before using the DBI table methods.
 dbplyr_table_name <- function(con, name) {
   if (inherits(name, c("dbplyr_schema", "dbplyr_catalog", "dbplyr_table_path", "ident_q"))) {
-    path <- if (dbplyr_has_table_paths()) {
-      as_table_path <- getExportedValue("dbplyr", "as_table_path")
-      as_table_path(name, con)
-    } else {
-      dbplyr::escape(name, con = con)
-    }
-    return(DBI::SQL(as.character(path)))
+    return(DBI::SQL(as.character(dbplyr::as_table_path(name, con))))
   }
   name
 }
@@ -146,11 +135,7 @@ sql_query_save.DatabricksConnection <- function(
 #' @export
 #' @method sql_query_fields DatabricksConnection
 sql_query_fields.DatabricksConnection <- function(con, sql, ...) {
-  if (inherits(sql, "dbplyr_table_ident")) {
-    return(dbplyr::sql(paste("SELECT * FROM", dbplyr::escape(sql, con = con), "LIMIT 0")))
-  }
-  result <- paste0("SELECT * FROM (", sql, ") LIMIT 0")
-  dbplyr::sql(result)
+  dbplyr::sql(paste0("SELECT * FROM (", sql, ") LIMIT 0"))
 }
 
 #' Copy data frame to Databricks as table or view
@@ -187,11 +172,7 @@ copy_to.DatabricksConnection <- function(
   DBI::dbWriteTable(dest, name, df, overwrite = overwrite, temporary = temporary, ...)
   # Keep the same quoting when dbplyr builds its reference to the new table.
   target <- as.character(db_table_identifier(dest, name))
-  if (dbplyr_has_table_paths()) {
-    dplyr::tbl(dest, I(target))
-  } else {
-    dplyr::tbl(dest, dbplyr::ident_q(target), check_from = FALSE)
-  }
+  dplyr::tbl(dest, I(target))
 }
 
 # Slightly modified version of sparklyr/R/dplyr_sql_translation.R (thank you!)
