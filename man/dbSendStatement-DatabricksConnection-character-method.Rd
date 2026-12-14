@@ -26,7 +26,6 @@ Send statement to Databricks
 }
 \details{
 Waits for completion and raises SQL errors before returning.
-Use \code{\link[DBI:dbGetRowsAffected]{DBI::dbGetRowsAffected()}} for the warehouse's affected row count.
 Use \code{\link[DBI:dbSendQuery]{DBI::dbSendQuery()}} for asynchronous queries that return data.
 }
 \seealso{
@@ -34,7 +33,6 @@ Other DBI Methods:
 \code{\link{dbConnect,DatabricksDriver-method}},
 \code{\link{dbExecute,DatabricksConnection,character-method}},
 \code{\link{dbGetQuery,DatabricksConnection,character-method}},
-\code{\link{dbGetRowsAffected,DatabricksResult-method}},
 \code{\link{dbSendQuery,DatabricksConnection,character-method}}
 }
 \concept{DBI Methods}

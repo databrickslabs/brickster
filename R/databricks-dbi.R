@@ -47,10 +47,8 @@ setClass(
     statement = "character",
     connection = "DatabricksConnection",
     completed = "logical",
-    rows_fetched = "numeric",
-    rows_affected = "numeric"
-  ),
-  prototype = list(rows_affected = -1)
+    rows_fetched = "numeric"
+  )
 )
 
 # Driver Methods ---------------------------------------------------------------
@@ -358,7 +356,6 @@ setMethod(
 
 #' Send statement to Databricks
 #' @details Waits for completion and raises SQL errors before returning.
-#'   Use [DBI::dbGetRowsAffected()] for the warehouse's affected row count.
 #'   Use [DBI::dbSendQuery()] for asynchronous queries that return data.
 #' @param conn A DatabricksConnection object
 #' @param statement SQL statement
@@ -372,108 +369,24 @@ setMethod(
   signature = c(conn = "DatabricksConnection", statement = "character"),
   function(conn, statement, ..., query_tags = conn@query_tags) {
     db_assert_statement(statement)
-    status <- db_execute_statement(conn, statement, "INLINE", query_tags)
+    status <- db_execute_statement(conn, statement, "EXTERNAL_LINKS", query_tags)
     new(
       "DatabricksResult",
       statement_id = status$statement_id,
       statement = statement,
       connection = conn,
       completed = TRUE,
-      rows_fetched = 0,
-      rows_affected = db_statement_rows_affected(conn, status, statement)
+      rows_fetched = 0
     )
   }
 )
-
-# A SELECT can have exactly the same response as an UPDATE, including a
-# column named num_affected_rows. Usually the first word is all we need.
-db_statement_command <- function(statement) {
-  leading <- regmatches(statement, regexpr("^\\s*([[:alpha:]]+|--|/[*])", statement))
-  if (!length(leading)) return("")
-  word <- toupper(trimws(leading))
-  if (!word %in% c("WITH", "--", "/*")) return(word)
-
-  patterns <- c(
-    "--", "/[*]", "[*]/", # comment delimiters
-    r"(\\.)",             # escaped character
-    "[[:alnum:]_]+",      # word
-    "[^ \t]"              # punctuation and line breaks
-  )
-  statement <- gsub("\r", "\n", statement, fixed = TRUE)
-  tokens <- regmatches(statement, gregexpr(paste(patterns, collapse = "|"), statement))[[1L]]
-  command <- purrr::reduce(
-    tokens, db_statement_read_token,
-    .init = list(comments = 0L, skip_until = "", parens = 0L, expect_command = TRUE)
-  )
-  if (is.character(command)) command else ""
-}
-
-db_statement_read_token <- function(state, token) {
-  if (state$comments > 0L) {
-    if (token == "/*") state$comments <- state$comments + 1L
-    if (token == "*/") state$comments <- state$comments - 1L
-  } else if (nzchar(state$skip_until)) {
-    if (token == state$skip_until) state$skip_until <- ""
-  } else if (token == "/*") {
-    state$comments <- 1L
-  } else if (token == "--") {
-    state$skip_until <- "\n"
-  } else if (token %in% c("'", '"', "`")) {
-    state$skip_until <- token
-  } else if (token == "(") {
-    state$parens <- state$parens + 1L
-  } else if (token == ")") {
-    state$parens <- state$parens - 1L
-    state$expect_command <- TRUE
-  } else if (state$parens == 0L && token != "\n") {
-    # After a closing parenthesis, a comma starts another CTE and
-    # AS or MAX RECURSION LEVEL can follow a CTE's column list.
-    word <- toupper(token)
-    if (state$expect_command && !word %in% c("WITH", ",", "AS", "MAX")) {
-      return(rlang::done(word))
-    }
-    state$expect_command <- FALSE
-  }
-  state
-}
-
-# DML returns a single summary row, even for a multi-row change.
-db_statement_rows_affected <- function(conn, status, statement, default = -1) {
-  n <- status$manifest$total_row_count %||% 0L
-  if (n == 0) return(0L)
-  if (n != 1) return(default)
-  columns <- purrr::map_chr(status$manifest$schema$columns, "name")
-  index <- match("num_affected_rows", columns)
-  if (is.na(index)) return(default)
-  if (!db_statement_command(statement) %in% c("INSERT", "UPDATE", "DELETE", "MERGE", "COPY")) {
-    return(default)
-  }
-  if (identical(status$manifest$format, "ARROW_STREAM")) {
-    # A leading comment or CTE can put a DML summary on the external path.
-    # The change has already committed, so a download failure must not
-    # encourage callers to retry the statement.
-    return(tryCatch({
-      row <- db_sql_fetch_results(
-        status, row_limit = 1L, show_progress = FALSE,
-        host = conn@host, token = conn@token, fetch_timeout = conn@fetch_timeout
-      )
-      as.numeric(row[[index]][[1L]])
-    }, error = function(e) {
-      cli::cli_warn("Statement succeeded, but the affected row count could not be retrieved.")
-      -1
-    }))
-  }
-  as.numeric(purrr::pluck(status, "result", "data_array", 1L, index, .default = -1))
-}
 
 #' Execute statement on Databricks
 #' @param conn A DatabricksConnection object
 #' @param statement SQL statement
 #' @param ... Additional arguments (ignored)
 #' @inheritParams dbSendQuery,DatabricksConnection,character-method
-#' @returns The number of affected rows when reported, or `-1` if the
-#'   summary cannot be retrieved. For other statements, the number of rows in
-#'   the result set, including zero for a statement without a result.
+#' @returns Number of rows in result set (from metadata, without loading data)
 #' @family DBI Methods
 #' @export
 setMethod(
@@ -482,13 +395,8 @@ setMethod(
   function(conn, statement, ..., query_tags = conn@query_tags) {
     db_assert_statement(statement)
 
-    # Request small DML summaries inline. Keep arbitrary query results external.
-    dml <- grepl("^\\s*(INSERT|UPDATE|DELETE|MERGE)\\b", statement, ignore.case = TRUE)
-    mode <- if (dml) "INLINE" else "EXTERNAL_LINKS"
-    status <- db_execute_statement(conn, statement, mode, query_tags)
-    n <- status$manifest$total_row_count %||% 0L
-    if (n <= .Machine$integer.max) n <- as.integer(n)
-    db_statement_rows_affected(conn, status, statement, default = if (dml) -1 else n)
+    status <- db_execute_statement(conn, statement, "EXTERNAL_LINKS", query_tags)
+    as.integer(status$manifest$total_row_count %||% 0L)
   }
 )
 
@@ -611,12 +519,11 @@ setMethod("dbGetRowCount", "DatabricksResult", function(res, ...) {
 #' Get number of rows affected (not applicable for SELECT)
 #' @param res A DatabricksResult object
 #' @param ... Additional arguments (ignored)
-#' @returns The affected row count reported by the warehouse, zero for
-#'   statements without a result, or `-1` for a query or unknown count.
-#' @family DBI Methods
+#' @returns -1 (not applicable for SELECT queries)
 #' @export
 setMethod("dbGetRowsAffected", "DatabricksResult", function(res, ...) {
-  res@rows_affected
+  # For SELECT queries, return -1 (no rows affected)
+  -1
 })
 
 #' Get column information from result

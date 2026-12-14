@@ -1,8 +1,6 @@
 # brickster (development version)
 
 -   `dbSendStatement()` waits for completion and reports SQL errors before returning. Use `dbSendQuery()` for asynchronous queries.
--   `dbGetRowsAffected()` returns the affected row count reported by the warehouse for statements, including multi-row changes.
--   `dbExecute()` reads the warehouse's affected row count instead of counting the single summary row for a multi-row change.
 -   `dbFetch()` reports failed or cancelled queries before downloading results. Pending queries poll after 100 ms and back off to one second.
 -   `dbWriteTable()` and `dbAppendTable()` now write arrays and structs inline, preserving nested values within each row.
 -   `dbWriteTable()` and `dbAppendTable()` format inline SQL by column in bounded batches, reducing local processing time while still sending a single statement for all rows.

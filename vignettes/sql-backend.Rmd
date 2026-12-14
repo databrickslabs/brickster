@@ -152,15 +152,9 @@ dbListFields(con, Id("samples", "nyctaxi", "trips"))
 
 ### Executing statements
 
-Use `dbExecute()` for commands such as `INSERT`, `UPDATE` and `DELETE`.
-It returns the number of affected rows when the warehouse supplies it.
-`dbSendStatement()` also waits for completion and returns a result object.
-Read the count with `dbGetRowsAffected()` and release the result with
-`dbClearResult()`. Use `dbSendQuery()` when you need to fetch rows
-asynchronously.
-
-If a statement succeeds but its summary cannot be downloaded, `dbExecute()`
-warns and returns `-1`. Check the destination before retrying a write.
+`dbSendStatement()` waits for the warehouse to finish and reports SQL errors
+before it returns. Release the result with `dbClearResult()`. Use
+`dbSendQuery()` for asynchronous queries and `dbFetch()` to retrieve rows.
 
 ### Writing Data
 

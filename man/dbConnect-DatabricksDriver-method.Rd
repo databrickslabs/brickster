@@ -78,7 +78,6 @@ writes. They do not create a server-side SQL session.
 Other DBI Methods:
 \code{\link{dbExecute,DatabricksConnection,character-method}},
 \code{\link{dbGetQuery,DatabricksConnection,character-method}},
-\code{\link{dbGetRowsAffected,DatabricksResult-method}},
 \code{\link{dbSendQuery,DatabricksConnection,character-method}},
 \code{\link{dbSendStatement,DatabricksConnection,character-method}}
 }
