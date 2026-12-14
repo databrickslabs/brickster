@@ -451,27 +451,7 @@ test_that("POSIXct writes and appends agree across inline and volume paths", {
 skip_on_cran()
 skip_unless_authenticated()
 
-# Set up test warehouse for all DBI tests
-test_warehouse_id <- tryCatch(
-  {
-    create_test_warehouse()
-  },
-  error = function(e) {
-    # Return NULL if warehouse creation fails
-    NULL
-  }
-)
-
-# Skip all tests if warehouse creation failed
-skip_if(is.null(test_warehouse_id), "Could not create test warehouse")
-
-# Set up cleanup on exit (only if warehouse was created successfully)
-withr::defer(
-  {
-    cleanup_test_warehouse(test_warehouse_id)
-  },
-  testthat::teardown_env()
-)
+test_warehouse_id <- local_test_warehouse()
 
 test_that("DBI connection can be created with valid warehouse_id", {
   drv <- DatabricksSQL()
@@ -617,22 +597,13 @@ test_that("Connection with catalog and schema works", {
   dbDisconnect(con)
 })
 
-test_that("Error handling works correctly", {
-  drv <- DatabricksSQL()
-
-  con <- dbConnect(drv, warehouse_id = test_warehouse_id)
-
-  # Test invalid SQL - expect any error containing "PARSE_SYNTAX_ERROR" or "Query failed"
+test_that("invalid SQL is reported as a warehouse error", {
+  con <- dbConnect(DatabricksSQL(), warehouse_id = test_warehouse_id)
+  withr::defer(dbDisconnect(con))
   expect_error(
     dbGetQuery(con, "INVALID SQL STATEMENT", show_progress = FALSE),
-    "(Query failed|PARSE_SYNTAX_ERROR)"
+    class = "brickster_sql_error"
   )
-
-  # Test empty statement
-  expect_error(dbSendQuery(con, ""), "statement must be provided")
-  expect_error(dbSendQuery(con, "   "), "statement must be provided")
-
-  dbDisconnect(con)
 })
 
 test_that("dbDataType works correctly with live connection", {

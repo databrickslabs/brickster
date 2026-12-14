@@ -255,27 +255,7 @@ test_that("cumprod preserves expressions and explicit order_by context", {
 skip_on_cran()
 skip_unless_authenticated()
 
-# Set up test warehouse for all dbplyr tests
-test_warehouse_id_dbplyr <- tryCatch(
-  {
-    create_test_warehouse()
-  },
-  error = function(e) {
-    # Return NULL if warehouse creation fails
-    NULL
-  }
-)
-
-# Skip all tests if warehouse creation failed
-skip_if(is.null(test_warehouse_id_dbplyr), "Could not create test warehouse")
-
-# Set up cleanup on exit (only if warehouse was created successfully)
-withr::defer(
-  {
-    cleanup_test_warehouse(test_warehouse_id_dbplyr)
-  },
-  testthat::teardown_env()
-)
+test_warehouse_id_dbplyr <- local_test_warehouse()
 
 test_that("cumprod matches R for grouped warehouse data and propagates NULLs", {
   con <- DBI::dbConnect(

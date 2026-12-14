@@ -96,115 +96,46 @@ skip_on_cran()
 skip_unless_authenticated()
 skip_unless_aws_workspace()
 
-test_that("SQL Execution API", {
-  # create a small serverless sql warehouse to issue queries against
-  expect_no_error({
-    random_id <- sample.int(100000, 1)
-    test_warehouse <- db_sql_warehouse_create(
-      name = paste0("brickster_test_warehouse_", random_id),
-      cluster_size = "2X-Small",
-      warehouse_type = "PRO",
-      enable_serverless_compute = TRUE
-    )
-  })
+test_warehouse_id_sql <- local_test_warehouse()
 
-  expect_no_error({
-    resp_query <- db_sql_exec_query(
-      statement = "select 1",
-      warehouse_id = test_warehouse$id,
-      wait_timeout = "0s",
-      query_tags = list(application = "brickster_tests", test = "sql_execution")
-    )
-  })
-  expect_type(resp_query, "list")
-  expect_true(!is.null(resp_query$statement_id))
-  expect_true(!is.null(resp_query$status$state))
-
-  expect_no_error({
-    resp_status <- db_sql_exec_status(
-      statement_id = resp_query$statement_id
-    )
-  })
-  expect_type(resp_status, "list")
-  expect_true(!is.null(resp_query$statement_id))
-  expect_true(!is.null(resp_query$status$state))
-
-  expect_no_error({
-    # wait for results to be available
-    while (resp_status$status %in% c("PENDING", "RUNNING")) {
-      Sys.sleep(1)
-      resp_status <- db_sql_exec_status(
-        statement_id = resp_query$statement_id
-      )
-    }
-    # get results
-    resp_result <- db_sql_exec_result(
-      statement_id = resp_query$statement_id,
-      chunk_index = 0
-    )
-  })
-  expect_type(resp_status, "list")
-  expect_identical(resp_result$data_array[[1]][[1]], "1")
-
-  expect_no_error({
-    resp_cancel <- db_sql_exec_cancel(
-      statement_id = resp_query$statement_id
-    )
-  })
-  expect_type(resp_cancel, "list")
-
-  expect_no_error({
-    resp_query <- db_sql_query(
-      warehouse_id = test_warehouse$id,
-      statement = "select 1",
-      query_tags = list(application = "brickster_tests", test = "sql_query"),
-      show_progress = FALSE
-    )
-  })
-  expect_s3_class(resp_query, "tbl_df")
-
-  expect_no_error({
-    resp_query <- db_sql_query(
-      warehouse_id = test_warehouse$id,
-      statement = "select 1",
-      return_arrow = TRUE,
-      show_progress = FALSE
-    )
-  })
-  expect_s3_class(resp_query, c("Table", "ArrowTabular"))
-
-  # cleanup/delete the warehouse used for testing
-  expect_no_error({
-    db_sql_warehouse_delete(
-      id = test_warehouse$id
-    )
-  })
+test_that("SQL Execution API returns the first chunk after completion", {
+  query <- db_sql_exec_query(
+    statement = "SELECT 1",
+    warehouse_id = test_warehouse_id_sql,
+    wait_timeout = "0s",
+    query_tags = list(application = "brickster_tests", test = "sql_execution")
+  )
+  expect_true(nzchar(query$statement_id))
+  status <- db_sql_exec_status(query$statement_id)
+  expect_identical(status$statement_id, query$statement_id)
+  completed <- db_sql_exec_poll_for_success(
+    query$statement_id, resp = status, show_progress = FALSE,
+    deadline = db_poll_deadline(120, 1)
+  )
+  expect_identical(completed$status$state, "SUCCEEDED")
+  result <- db_sql_exec_result(query$statement_id, chunk_index = 0L)
+  expect_identical(result$data_array[[1]][[1]], "1")
+  expect_type(db_sql_exec_cancel(query$statement_id), "list")
 })
 
-# Additional db_sql_query tests -----------------------------------------------
-
-skip_on_cran()
-skip_unless_authenticated()
-
-# Set up test warehouse for db_sql_query tests
-test_warehouse_id_sql <- tryCatch({
-  create_test_warehouse()
-}, error = function(e) {
-  # Return NULL if warehouse creation fails
-  NULL
+test_that("db_sql_query returns an Arrow table on request", {
+  skip_if_not_installed("arrow")
+  result <- db_sql_query(
+    warehouse_id = test_warehouse_id_sql,
+    statement = "SELECT 1 AS id",
+    return_arrow = TRUE,
+    show_progress = FALSE
+  )
+  expect_s3_class(result, c("Table", "ArrowTabular"))
+  expect_identical(as.data.frame(result)$id, 1L)
 })
-
-# Skip all tests if warehouse creation failed
-skip_if(is.null(test_warehouse_id_sql), "Could not create test warehouse")
-
-# Set up cleanup on exit (only if warehouse was created successfully)
-withr::defer({
-  cleanup_test_warehouse(test_warehouse_id_sql)
-}, testthat::teardown_env())
 
 test_that("db_sql_query works as expected", {
   # Test basic query using the core function
-  result <- db_sql_query(test_warehouse_id_sql, "SELECT 1 as test_col", show_progress = FALSE)
+  result <- db_sql_query(
+    test_warehouse_id_sql, "SELECT 1 AS test_col", show_progress = FALSE,
+    query_tags = list(application = "brickster_tests", test = "sql_query")
+  )
   expect_s3_class(result, "data.frame")
   expect_shape(result, nrow = 1)
   expect_equal(result$test_col, 1)

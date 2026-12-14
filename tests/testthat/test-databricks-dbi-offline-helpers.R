@@ -20,6 +20,20 @@ make_dbi_test_con <- function(
   )
 }
 
+test_that("DBI rejects invalid statements before contacting the warehouse", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) stop("unexpected SQL submission"),
+    .package = "brickster"
+  )
+  purrr::walk(list("", "   ", NA_character_, character(), c("SELECT 1", "SELECT 2")), function(sql) {
+    expect_error(dbSendQuery(con, sql), "must be provided and non-empty")
+    expect_error(dbGetQuery(con, sql), "must be provided and non-empty")
+    expect_error(dbSendStatement(con, sql), "must be provided and non-empty")
+    expect_error(dbExecute(con, sql), "must be provided and non-empty")
+  })
+})
+
 test_that("dbConnect validates tuning inputs and persists connection settings", {
   drv <- DatabricksSQL()
   state <- new.env(parent = emptyenv())
