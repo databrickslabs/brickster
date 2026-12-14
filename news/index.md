@@ -2,6 +2,14 @@
 
 ## brickster (development version)
 
+- [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)
+  validates `field.types` before staging data and prepares inline values
+  before creating a table.
+- [`dbAppendTable()`](https://dbi.r-dbi.org/reference/dbAppendTable.html)
+  and `dbWriteTable(overwrite = TRUE)` skip redundant existence checks.
+- [`dbCreateTable()`](https://dbi.r-dbi.org/reference/dbCreateTable.html)
+  preserves field names containing spaces and other non-syntactic
+  characters.
 - [`dbExistsTable()`](https://dbi.r-dbi.org/reference/dbExistsTable.html)
   now propagates permission errors and timeouts so
   [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)

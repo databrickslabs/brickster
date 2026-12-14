@@ -10,7 +10,6 @@ db_create_table_from_data(
   quoted_name,
   value,
   field.types,
-  temporary = FALSE,
   overwrite = FALSE
 )
 ```
