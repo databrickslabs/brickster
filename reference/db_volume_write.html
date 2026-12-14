@@ -68,12 +68,11 @@
 
 
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Absolute path of the file in the Files API, omitting the initial
-slash.</p></dd>
+<dd><p>Absolute path in a Unity Catalog volume, starting with <code>/Volumes/</code>.</p></dd>
 
 
 <dt id="arg-file">file<a class="anchor" aria-label="anchor" href="#arg-file"></a></dt>
-<dd><p>Path to a file on local system, takes precedent over <code>path</code>.</p></dd>
+<dd><p>Path to the local file to upload to <code>path</code>.</p></dd>
 
 
 <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
@@ -100,7 +99,9 @@ existing files.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>If <code>perform_request = TRUE</code>, returns endpoint-specific API output. If <code>FALSE</code>, returns an <code>httr2_request</code>.</p>
+    <p><code>TRUE</code> for a successful HTTP 204 response or <code>FALSE</code> for a
+different successful response. HTTP errors propagate. If
+<code>perform_request = FALSE</code>, returns an <code>httr2_request</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

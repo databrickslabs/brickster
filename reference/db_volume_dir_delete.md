@@ -19,15 +19,15 @@ db_volume_dir_delete(
 
 - path:
 
-  Absolute path of the file in the Files API, omitting the initial
-  slash.
+  Absolute path in a Unity Catalog volume, starting with `/Volumes/`.
 
 - recursive:
 
   If `TRUE`, recursively delete directory contents (default: `FALSE`)
   after listing every page of each directory. Listing failures stop
-  traversal before deleting that directory's contents; earlier
-  directories may already have been processed.
+  traversal before deleting that directory's contents. A failed child
+  deletion stops traversal before the parent is deleted. Earlier
+  deletions are not rolled back.
 
 - verbose:
 
@@ -50,10 +50,11 @@ db_volume_dir_delete(
 
 ## Value
 
-If `perform_request = TRUE`, returns a logical success flag. If `FALSE`,
-returns an `httr2_request` to delete only the directory itself.
-Directory contents are not listed or deleted, even when
-`recursive = TRUE`.
+If `perform_request = TRUE`, returns `TRUE` for HTTP 204 or `FALSE` for
+a different successful response. HTTP errors and failed child deletions
+stop the operation. If `FALSE`, returns an `httr2_request` to delete
+only the directory itself. Directory contents are not listed or deleted,
+even when `recursive = TRUE`.
 
 ## See also
 

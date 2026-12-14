@@ -19,8 +19,7 @@ db_volume_read(
 
 - path:
 
-  Absolute path of the file in the Files API, omitting the initial
-  slash.
+  Absolute path in a Unity Catalog volume, starting with `/Volumes/`.
 
 - destination:
 
@@ -48,8 +47,8 @@ db_volume_read(
 
 ## Value
 
-If `perform_request = TRUE`, returns endpoint-specific API output. If
-`FALSE`, returns an `httr2_request`.
+The `destination` path after a successful download. If
+`perform_request = FALSE`, returns an `httr2_request`.
 
 ## See also
 

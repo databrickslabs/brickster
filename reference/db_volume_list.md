@@ -19,8 +19,7 @@ db_volume_list(
 
 - path:
 
-  Absolute path of the file in the Files API, omitting the initial
-  slash.
+  Absolute path in a Unity Catalog volume, starting with `/Volumes/`.
 
 - host:
 

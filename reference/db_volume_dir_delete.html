@@ -67,15 +67,14 @@
 
 
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Absolute path of the file in the Files API, omitting the initial
-slash.</p></dd>
+<dd><p>Absolute path in a Unity Catalog volume, starting with <code>/Volumes/</code>.</p></dd>
 
 
 <dt id="arg-recursive">recursive<a class="anchor" aria-label="anchor" href="#arg-recursive"></a></dt>
 <dd><p>If <code>TRUE</code>, recursively delete directory contents (default: <code>FALSE</code>)
 after listing every page of each directory. Listing failures stop traversal
-before deleting that directory's contents; earlier directories may already
-have been processed.</p></dd>
+before deleting that directory's contents. A failed child deletion stops
+traversal before the parent is deleted. Earlier deletions are not rolled back.</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
@@ -97,7 +96,9 @@ have been processed.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>If <code>perform_request = TRUE</code>, returns a logical success flag.
+    <p>If <code>perform_request = TRUE</code>, returns <code>TRUE</code> for HTTP 204 or <code>FALSE</code> for
+a different successful response. HTTP errors and failed child deletions
+stop the operation.
 If <code>FALSE</code>, returns an <code>httr2_request</code> to delete only the directory itself.
 Directory contents are not listed or deleted, even when <code>recursive = TRUE</code>.</p>
     </div>

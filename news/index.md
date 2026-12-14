@@ -2,6 +2,11 @@
 
 ## brickster (development version)
 
+- Empty or malformed JSON error responses preserve the HTTP status or
+  the server’s response text.
+- Recursive
+  [`db_volume_dir_delete()`](https://databrickslabs.github.io/brickster/reference/db_volume_dir_delete.md)
+  stops on a failed child deletion and reports the original error.
 - [`get_and_start_warehouse()`](https://databrickslabs.github.io/brickster/reference/get_and_start_warehouse.md)
   reports failed starts, including a return to `STOPPED` after
   `STARTING`.

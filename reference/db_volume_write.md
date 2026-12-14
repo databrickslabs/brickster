@@ -20,12 +20,11 @@ db_volume_write(
 
 - path:
 
-  Absolute path of the file in the Files API, omitting the initial
-  slash.
+  Absolute path in a Unity Catalog volume, starting with `/Volumes/`.
 
 - file:
 
-  Path to a file on local system, takes precedent over `path`.
+  Path to the local file to upload to `path`.
 
 - overwrite:
 
@@ -54,8 +53,9 @@ db_volume_write(
 
 ## Value
 
-If `perform_request = TRUE`, returns endpoint-specific API output. If
-`FALSE`, returns an `httr2_request`.
+`TRUE` for a successful HTTP 204 response or `FALSE` for a different
+successful response. HTTP errors propagate. If
+`perform_request = FALSE`, returns an `httr2_request`.
 
 ## Details
 

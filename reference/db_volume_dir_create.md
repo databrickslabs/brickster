@@ -17,8 +17,7 @@ db_volume_dir_create(
 
 - path:
 
-  Absolute path of the file in the Files API, omitting the initial
-  slash.
+  Absolute path in a Unity Catalog volume, starting with `/Volumes/`.
 
 - host:
 
@@ -37,8 +36,9 @@ db_volume_dir_create(
 
 ## Value
 
-If `perform_request = TRUE`, returns endpoint-specific API output. If
-`FALSE`, returns an `httr2_request`.
+`TRUE` for a successful HTTP 204 response or `FALSE` for a different
+successful response. HTTP errors propagate. If
+`perform_request = FALSE`, returns an `httr2_request`.
 
 ## See also
 

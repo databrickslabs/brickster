@@ -67,8 +67,7 @@
 
 
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Absolute path of the file in the Files API, omitting the initial
-slash.</p></dd>
+<dd><p>Absolute path in a Unity Catalog volume, starting with <code>/Volumes/</code>.</p></dd>
 
 
 <dt id="arg-destination">destination<a class="anchor" aria-label="anchor" href="#arg-destination"></a></dt>
@@ -94,7 +93,8 @@ slash.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>If <code>perform_request = TRUE</code>, returns endpoint-specific API output. If <code>FALSE</code>, returns an <code>httr2_request</code>.</p>
+    <p>The <code>destination</code> path after a successful download. If
+<code>perform_request = FALSE</code>, returns an <code>httr2_request</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
