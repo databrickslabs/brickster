@@ -15,3 +15,13 @@ The dbplyr edition number (2L)
 \description{
 Declare dbplyr API version for Databricks connections
 }
+\seealso{
+Other dbplyr methods:
+\code{\link{copy_to.DatabricksConnection}()},
+\code{\link{db_collect.DatabricksConnection}()},
+\code{\link{sql_query_fields.DatabricksConnection}()},
+\code{\link{sql_query_save.DatabricksConnection}()},
+\code{\link{sql_table_analyze.DatabricksConnection}()},
+\code{\link{sql_translation.DatabricksConnection}()}
+}
+\concept{dbplyr methods}

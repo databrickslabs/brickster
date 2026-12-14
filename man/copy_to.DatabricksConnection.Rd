@@ -22,7 +22,8 @@
 
 \item{overwrite}{Whether to overwrite existing table/view}
 
-\item{temporary}{Whether to create as temporary view (default: \code{TRUE}, but NOT SUPPORTED - will error)}
+\item{temporary}{Use \code{FALSE} to create a persistent table. The SQL Statement
+Execution API does not support the default \code{TRUE} for temporary tables.}
 
 \item{...}{Additional arguments passed to dbWriteTable}
 }
@@ -32,7 +33,13 @@ dbplyr table reference
 \description{
 Copy data frame to Databricks as table or view
 }
-\details{
-Note: temporary=TRUE will result in an error as temporary tables are not
-supported with the SQL Statement Execution API. Use temporary=FALSE to create regular tables.
+\seealso{
+Other dbplyr methods:
+\code{\link{db_collect.DatabricksConnection}()},
+\code{\link{dbplyr_edition.DatabricksConnection}()},
+\code{\link{sql_query_fields.DatabricksConnection}()},
+\code{\link{sql_query_save.DatabricksConnection}()},
+\code{\link{sql_table_analyze.DatabricksConnection}()},
+\code{\link{sql_translation.DatabricksConnection}()}
 }
+\concept{dbplyr methods}
