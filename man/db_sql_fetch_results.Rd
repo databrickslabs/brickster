@@ -12,7 +12,8 @@ db_sql_fetch_results(
   row_limit = NULL,
   host = db_host(),
   token = db_token(),
-  show_progress = TRUE
+  show_progress = TRUE,
+  cursor = NULL
 )
 }
 \arguments{
@@ -24,14 +25,15 @@ db_sql_fetch_results(
 
 \item{fetch_timeout}{Integer, timeout in seconds for downloading each result chunk}
 
-\item{row_limit}{Integer, limit number of rows returned. INLINE fetching stops
-once enough rows are available; EXTERNAL_LINKS results are limited after fetch.}
+\item{row_limit}{Maximum number of rows to return.}
 
 \item{host}{Databricks host}
 
 \item{token}{Databricks token}
 
 \item{show_progress}{If \code{TRUE}, show progress updates during result fetching (default: \code{TRUE})}
+
+\item{cursor}{Optional per-result DBI environment holding unread rows.}
 }
 \value{
 A tibble for INLINE or empty results. For non-empty EXTERNAL_LINKS

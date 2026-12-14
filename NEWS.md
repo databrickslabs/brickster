@@ -1,5 +1,12 @@
 # brickster (development version)
 
+-   Repeated `dbFetch()` calls resume at the next unread row. `dbGetRowCount()` tracks fetched rows and `dbClearResult()` releases buffered data.
+-   `dbHasCompleted()` reports when all rows have been read. Use `db_sql_exec_status()` to check warehouse execution separately.
+-   `dbGetQuery(n = ...)` and dbplyr collection limit the rows requested from the warehouse. `dbColumnInfo()` returns metadata without consuming rows.
+-   Partial `dbFetch()` calls reuse unread rows and avoid downloading later Arrow chunks.
+-   `dbFetch()` refreshes an expired first download link after a metadata lookup.
+-   `INLINE` results use character columns even for empty pages, with `NA_character_` for SQL nulls. Use `EXTERNAL_LINKS` for typed columns.
+-   Empty Arrow results now combine with pages containing nested columns, binary data and timestamps without a time zone.
 -   `dbSendStatement()` waits for completion and reports SQL errors before returning. Use `dbSendQuery()` for asynchronous queries.
 -   `dbFetch()` reports failed or cancelled queries before downloading results. Pending queries poll after 100 ms and back off to one second.
 -   `dbWriteTable()` and `dbAppendTable()` now write arrays and structs inline, preserving nested values within each row.

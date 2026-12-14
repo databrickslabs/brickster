@@ -4,14 +4,12 @@
 \alias{db_sql_process_inline}
 \title{Process Inline SQL Query Results}
 \usage{
-db_sql_process_inline(result_data, manifest, row_limit = NULL)
+db_sql_process_inline(rows, manifest)
 }
 \arguments{
-\item{result_data}{Result data from inline query response}
+\item{rows}{Rows from the inline query response}
 
 \item{manifest}{Query result manifest containing schema information}
-
-\item{row_limit}{Integer, limit number of rows returned}
 }
 \value{
 tibble with query results

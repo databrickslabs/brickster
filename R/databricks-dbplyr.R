@@ -539,16 +539,15 @@ db_collect.DatabricksConnection <- function(
 ) {
   db_assert_show_progress(show_progress)
 
-  # Use dbGetQuery which already has proper progress handling
-  out <- dbGetQuery(con, sql, show_progress = show_progress)
-  
-  # Apply row limit if specified
-  if (n > 0 && nrow(out) > n) {
-    out <- out[1:n, ]
+  n <- db_validate_fetch_size(n)
+  # Request one extra row only when needed to detect truncation.
+  limit <- if (n > 0 && warn_incomplete) n + 1 else n
+  out <- dbGetQuery(con, sql, n = limit, show_progress = show_progress, ...)
+  if (n >= 0 && nrow(out) > n) {
+    out <- out[seq_len(n), , drop = FALSE]
     if (warn_incomplete) {
       cli::cli_warn("Only first {n} results retrieved. Use {.code n = -1} to retrieve all.")
     }
   }
-  
   out
 }

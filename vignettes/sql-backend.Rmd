@@ -133,7 +133,39 @@ Execute SQL directly and return results as data frames:
 trips <- dbGetQuery(con, "SELECT * FROM samples.nyctaxi.trips LIMIT 10")
 ```
 
-Tables can be references either via `Id()`, `I()`, or using the name as-is:
+Use `dbGetQuery(con, sql, n = 100)` for just the first 100 rows. To work
+through a larger result in batches, send the query once and fetch successive
+pages. Each call to `dbFetch()` waits for the query if necessary and resumes
+at the next unread row. Databricks sends whole chunks, so even a small
+fetch can download a large chunk. Subsequent calls reuse its unread rows.
+If the server omits chunk offsets, brickster downloads one chunk at a time
+for partial fetches. Fetching all remaining rows still allows parallel downloads.
+
+```{r}
+process_trips <- function(con, process_batch) {
+  res <- dbSendQuery(con, "SELECT * FROM samples.nyctaxi.trips LIMIT 25000")
+  on.exit(dbClearResult(res))
+
+  while (!dbHasCompleted(res)) {
+    batch <- dbFetch(res, n = 10000)
+    process_batch(batch)
+  }
+  dbGetRowCount(res)
+}
+process_trips(con, function(batch) print(nrow(batch)))
+```
+
+Use `dbFetch(res, n = 0)` to inspect the columns without consuming rows.
+For `dbGetQuery(con, sql, n = 0)`, brickster requests at most one row from
+the warehouse and returns just the schema.
+`dbHasCompleted()` becomes `TRUE` once all rows have been fetched. Use
+`db_sql_exec_status()` with the statement ID to check execution separately.
+
+`INLINE` results use character columns. This preserves the exact text of
+large integers and decimals, with `NA_character_` for SQL nulls. The default
+`EXTERNAL_LINKS` mode uses Arrow data types.
+
+You can refer to tables with `Id()`, `I()`, or a character string.
 
 ```{r}
 # List available tables

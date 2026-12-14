@@ -10,7 +10,9 @@
   disposition = conn@disposition,
   show_progress = conn@show_progress,
   ...,
-  query_tags = conn@query_tags
+  query_tags = conn@query_tags,
+  n = -1,
+  row_limit = NULL
 )
 }
 \arguments{
@@ -30,17 +32,35 @@ Defaults to the connection's \code{show_progress} setting.}
 \code{\link[=db_sql_exec_query]{db_sql_exec_query()}}. Defaults to the connection's tags. An explicitly
 supplied list replaces all connection tags for this statement only;
 \code{NULL} or \code{list()} omits tags for this statement.}
+
+\item{n}{Maximum number of rows to return. Use \code{0} for the schema, or
+\code{-1} or \code{Inf} for all rows. If \code{row_limit} is also set, the smaller limit applies.}
+
+\item{row_limit}{Integer, applies the given row limit to the statement's
+result set, but unlike the \code{LIMIT} clause in SQL, it also sets the
+\code{truncated} field in the response to indicate whether the result was trimmed
+due to the limit or not.}
 }
 \value{
-A data.frame with query results
+A data frame with up to \code{n} rows. \code{INLINE} results contain character
+columns with \code{NA_character_} for SQL nulls. Use \code{EXTERNAL_LINKS} to
+retrieve typed columns.
 }
 \description{
 Execute SQL query and return results
 }
 \seealso{
 Other DBI Methods:
+\code{\link{dbClearResult,DatabricksResult-method}},
+\code{\link{dbColumnInfo,DatabricksResult-method}},
 \code{\link{dbConnect,DatabricksDriver-method}},
 \code{\link{dbExecute,DatabricksConnection,character-method}},
+\code{\link{dbFetch,DatabricksResult-method}},
+\code{\link{dbGetRowCount,DatabricksResult-method}},
+\code{\link{dbGetRowsAffected,DatabricksResult-method}},
+\code{\link{dbGetStatement,DatabricksResult-method}},
+\code{\link{dbHasCompleted,DatabricksResult-method}},
+\code{\link{dbIsValid,DatabricksResult-method}},
 \code{\link{dbSendQuery,DatabricksConnection,character-method}},
 \code{\link{dbSendStatement,DatabricksConnection,character-method}}
 }
