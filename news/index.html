@@ -47,7 +47,10 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
-<ul><li>Repeated <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch()</a></code> calls resume at the next unread row. <code><a href="https://dbi.r-dbi.org/reference/dbGetRowCount.html" class="external-link">dbGetRowCount()</a></code> tracks fetched rows and <code><a href="https://dbi.r-dbi.org/reference/dbClearResult.html" class="external-link">dbClearResult()</a></code> releases buffered data.</li>
+<ul><li>brickster now requires dbplyr 2.5.1 or later. To upgrade, run <code>install.packages("dbplyr")</code>.</li>
+<li>dbplyr saves, table analysis and persistent <code><a href="https://dplyr.tidyverse.org/reference/copy_to.html" class="external-link">copy_to()</a></code> calls now agree with DBI on qualified names.</li>
+<li>Generating temporary view names no longer changes R’s random number sequence.</li>
+<li>Repeated <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch()</a></code> calls resume at the next unread row. <code><a href="https://dbi.r-dbi.org/reference/dbGetRowCount.html" class="external-link">dbGetRowCount()</a></code> tracks fetched rows and <code><a href="https://dbi.r-dbi.org/reference/dbClearResult.html" class="external-link">dbClearResult()</a></code> releases buffered data.</li>
 <li>
 <code><a href="https://dbi.r-dbi.org/reference/dbHasCompleted.html" class="external-link">dbHasCompleted()</a></code> reports when all rows have been read. Use <code><a href="../reference/db_sql_exec_status.html">db_sql_exec_status()</a></code> to check warehouse execution separately.</li>
 <li>

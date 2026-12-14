@@ -575,7 +575,7 @@ Standard DBI interface for Databricks SQL warehouses
 - [`show(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/show-DatabricksConnection-method.md)
   : Show method for DatabricksConnection
 - [`sql_query_fields(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/sql_query_fields.DatabricksConnection.md)
-  : SQL Query Fields for Databricks connections
+  : Discover fields with a zero-row query
 - [`sql_query_save(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/sql_query_save.DatabricksConnection.md)
   : Create temporary views and tables in Databricks
 - [`sql_table_analyze(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/sql_table_analyze.DatabricksConnection.md)
@@ -608,7 +608,7 @@ dbplyr support for dplyr syntax with Databricks SQL
 - [`databricks-dbplyr`](https://databrickslabs.github.io/brickster/reference/databricks-dbplyr.md)
   : dbplyr Backend for Databricks SQL
 - [`sql_query_fields(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/sql_query_fields.DatabricksConnection.md)
-  : SQL Query Fields for Databricks connections
+  : Discover fields with a zero-row query
 - [`sql_query_save(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/sql_query_save.DatabricksConnection.md)
   : Create temporary views and tables in Databricks
 - [`sql_table_analyze(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/sql_table_analyze.DatabricksConnection.md)

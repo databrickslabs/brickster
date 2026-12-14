@@ -2,6 +2,13 @@
 
 ## brickster (development version)
 
+- brickster now requires dbplyr 2.5.1 or later. To upgrade, run
+  `install.packages("dbplyr")`.
+- dbplyr saves, table analysis and persistent
+  [`copy_to()`](https://dplyr.tidyverse.org/reference/copy_to.html)
+  calls now agree with DBI on qualified names.
+- Generating temporary view names no longer changes R’s random number
+  sequence.
 - Repeated [`dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html)
   calls resume at the next unread row.
   [`dbGetRowCount()`](https://dbi.r-dbi.org/reference/dbGetRowCount.html)

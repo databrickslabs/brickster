@@ -1,7 +1,6 @@
-# SQL Query Fields for Databricks connections
+# Discover fields with a zero-row query
 
-Generate SQL for field discovery queries optimized for Databricks. This
-method generates appropriate SQL for discovering table fields.
+Discover fields with a zero-row query
 
 ## Usage
 
@@ -14,7 +13,7 @@ sql_query_fields(con, sql, ...)
 
 - con:
 
-  DatabricksConnection object
+  A DatabricksConnection object
 
 - sql:
 
@@ -22,8 +21,18 @@ sql_query_fields(con, sql, ...)
 
 - ...:
 
-  Additional arguments passed to other methods
+  Additional arguments (ignored)
 
 ## Value
 
 SQL object for field discovery
+
+## See also
+
+Other dbplyr methods:
+[`copy_to.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/copy_to.DatabricksConnection.md),
+[`db_collect.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/db_collect.DatabricksConnection.md),
+[`dbplyr_edition.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/dbplyr_edition.DatabricksConnection.md),
+[`sql_query_save.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/sql_query_save.DatabricksConnection.md),
+[`sql_table_analyze.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/sql_table_analyze.DatabricksConnection.md),
+[`sql_translation.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/sql_translation.DatabricksConnection.md)

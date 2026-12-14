@@ -36,8 +36,8 @@ copy_to(
 
 - temporary:
 
-  Whether to create as temporary view (default: `TRUE`, but NOT
-  SUPPORTED - will error)
+  Use `FALSE` to create a persistent table. The SQL Statement Execution
+  API does not support the default `TRUE` for temporary tables.
 
 - ...:
 
@@ -47,8 +47,12 @@ copy_to(
 
 dbplyr table reference
 
-## Details
+## See also
 
-Note: temporary=TRUE will result in an error as temporary tables are not
-supported with the SQL Statement Execution API. Use temporary=FALSE to
-create regular tables.
+Other dbplyr methods:
+[`db_collect.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/db_collect.DatabricksConnection.md),
+[`dbplyr_edition.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/dbplyr_edition.DatabricksConnection.md),
+[`sql_query_fields.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/sql_query_fields.DatabricksConnection.md),
+[`sql_query_save.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/sql_query_save.DatabricksConnection.md),
+[`sql_table_analyze.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/sql_table_analyze.DatabricksConnection.md),
+[`sql_translation.DatabricksConnection()`](https://databrickslabs.github.io/brickster/reference/sql_translation.DatabricksConnection.md)
