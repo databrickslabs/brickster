@@ -4,13 +4,14 @@
 \alias{db_context_command_parse}
 \title{Parse Command Results}
 \usage{
-db_context_command_parse(x, language = c("r", "py", "scala", "sql"))
+db_context_command_parse(x, language = c("r", "python", "scala", "sql"))
 }
 \arguments{
 \item{x}{command output from \code{db_context_command_status} or
 \code{db_context_manager}'s \code{cmd_run}}
 
-\item{language}{}
+\item{language}{The language for the context. One of \code{python}, \code{sql}, \code{scala},
+\code{r}.}
 }
 \value{
 command results
@@ -19,14 +20,16 @@ command results
 Parse Command Results
 }
 \seealso{
-Other Execution Context API: 
+Other Execution Context API:
 \code{\link{db_context_command_cancel}()},
 \code{\link{db_context_command_run}()},
 \code{\link{db_context_command_run_and_wait}()},
 \code{\link{db_context_command_status}()},
 \code{\link{db_context_create}()},
 \code{\link{db_context_destroy}()},
-\code{\link{db_context_status}()}
+\code{\link{db_context_manager}},
+\code{\link{db_context_status}()},
+\code{\link{db_repl}()}
 }
 \concept{Execution Context API}
 \keyword{internal}

@@ -13,7 +13,8 @@ db_context_command_run_and_wait(
   options = list(),
   parse_result = TRUE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = Inf
 )
 }
 \arguments{
@@ -36,21 +37,29 @@ db_context_command_run_and_wait(
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
 \item{token}{Databricks workspace token, defaults to calling \code{\link[=db_token]{db_token()}}.}
+
+\item{poll_timeout}{Maximum number of seconds to spend waiting for the
+command. Defaults to \code{Inf}. Timing out stops polling and leaves the command
+running. Check its ID with \code{\link[=db_context_command_status]{db_context_command_status()}}.}
 }
 \value{
-Endpoint-specific output.
+When \code{parse_result = FALSE}, the final command status as a list.
+Otherwise the command text, a rendered image, or \code{NULL} after displaying
+a table, HTML, or an error message.
 }
 \description{
 Run a Command and Wait For Results
 }
 \seealso{
-Other Execution Context API: 
+Other Execution Context API:
 \code{\link{db_context_command_cancel}()},
 \code{\link{db_context_command_parse}()},
 \code{\link{db_context_command_run}()},
 \code{\link{db_context_command_status}()},
 \code{\link{db_context_create}()},
 \code{\link{db_context_destroy}()},
-\code{\link{db_context_status}()}
+\code{\link{db_context_manager}},
+\code{\link{db_context_status}()},
+\code{\link{db_repl}()}
 }
 \concept{Execution Context API}

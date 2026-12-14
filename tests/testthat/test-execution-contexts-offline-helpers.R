@@ -117,6 +117,29 @@ test_that("db_context_command_run supports command_file and returns command meta
   expect_identical(out$language, "python")
 })
 
+test_that("Python commands return plain text without optional rendering packages", {
+  local_mocked_bindings(
+    db_context_command_run = function(...) list(id = "cmd-1", language = "python"),
+    db_context_command_status = function(...) {
+      list(status = "Finished", results = list(resultType = "text", data = "done"))
+    },
+    .package = "brickster"
+  )
+  local_mocked_bindings(
+    check_installed = function(...) stop("unexpected rendering dependency"),
+    .package = "rlang"
+  )
+
+  expect_identical(db_context_command_run_and_wait("c", "ctx", command = "print(1)"), "done")
+  expect_identical(db_context_command_run_and_wait("c", "ctx", "python", "print(1)"), "done")
+  expect_message(
+    db_context_command_parse(list(results = list(
+      resultType = "error", cause = "Missing {value}", summary = "short summary"
+    )), "python"),
+    "Missing {value}", fixed = TRUE
+  )
+})
+
 test_that("db_context_command_run_and_wait polls until done and supports parsed/raw outputs", {
   state <- new.env(parent = emptyenv())
   state$status_calls <- 0L
@@ -175,6 +198,80 @@ test_that("db_context_command_run_and_wait polls until done and supports parsed/
       host = "mock_host",
       token = "mock_token"
     ),
-    "is.logical"
+    "parse_result"
   )
+})
+
+test_that("command cancellation waits for a terminal status and preserves raw responses", {
+  state <- new.env(parent = emptyenv())
+  state$statuses <- c("Cancelling", "Cancelled", "CANCELLED", "Error")
+  local_mocked_bindings(Sys.sleep = function(...) NULL, .package = "base")
+  local_mocked_bindings(
+    db_context_command_run = function(...) list(id = "cmd", language = "python"),
+    db_context_command_status = function(...) {
+      status <- state$statuses[[1]]
+      state$statuses <- state$statuses[-1]
+      list(status = status)
+    },
+    .package = "brickster"
+  )
+  expect_error(db_context_command_run_and_wait("c", "ctx", command = "1"), "cancelled")
+  expect_identical(
+    db_context_command_run_and_wait("c", "ctx", command = "1", parse_result = FALSE),
+    list(status = "CANCELLED")
+  )
+  expect_error(db_context_command_run_and_wait("c", "ctx", command = "1"), "error.*no results")
+})
+
+test_that("context managers join command lines and use the selected language", {
+  local_mocked_bindings(
+    get_and_start_cluster = function(...) list(state = "RUNNING"),
+    db_context_create = function(language, ...) {
+      expect_identical(language, "python")
+      list(id = "ctx")
+    },
+    db_context_command_run_and_wait = function(context_id, command, language, ...) {
+      expect_identical(context_id, "ctx")
+      list(language, command)
+    },
+    db_context_destroy = function(context_id, ...) identical(context_id, "ctx"),
+    .package = "brickster"
+  )
+  manager <- suppressMessages(db_context_manager$new("c", "sh", "host", "token"))
+  expect_identical(manager$cmd_run(c("pwd", "ls")), list("python", "%%sh\npwd\nls"))
+  expect_identical(manager$cmd_run(c("x <- 1", "x"), "r"), list("r", "x <- 1\nx"))
+  expect_true(manager$close())
+})
+
+test_that("a command timeout reports its ID and does not resubmit or cancel", {
+  state <- new.env(parent = emptyenv())
+  state$time <- 0
+  state$submits <- 0L
+  local_mocked_bindings(
+    db_poll_time = function() state$time,
+    db_context_command_run = function(...) {
+      state$submits <- state$submits + 1L
+      list(id = "cmd-123", language = "python")
+    },
+    db_context_command_status = function(...) {
+      state$time <- state$time + 5
+      list(status = "Queued")
+    },
+    db_context_command_cancel = function(...) stop("unexpected cancellation"),
+    .package = "brickster"
+  )
+  expect_error(db_context_command_run_and_wait("c", "ctx", command = "1", poll_timeout = 0),
+               "poll_timeout")
+  expect_error(db_context_command_run_and_wait("c", "ctx", command = "1", poll_timeout = 1),
+               "Timed out.*cmd-123.*queued")
+  expect_identical(state$submits, 1L)
+})
+
+test_that("a terminating cluster cannot create an execution context", {
+  local_mocked_bindings(
+    get_and_start_cluster = function(...) list(state = "TERMINATING"),
+    db_context_create = function(...) stop("unexpected context creation"),
+    .package = "brickster"
+  )
+  expect_error(db_context_manager$new("c", "py", "host", "token"), "TERMINATING")
 })

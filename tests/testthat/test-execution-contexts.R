@@ -37,7 +37,8 @@ test_that("Execution Contexts API - don't perform", {
     context_id = "some_context_id",
     perform_request = FALSE
   )
-  expect_s3_class(resp_ctx_create, "httr2_request")
+  expect_s3_class(resp_ctx_destroy, "httr2_request")
+  expect_match(resp_ctx_destroy$url, "/contexts/destroy$")
 
   resp_ctx_status <- db_context_status(
     cluster_id = "some_cluster_id",
@@ -55,6 +56,10 @@ test_that("Execution Contexts API - don't perform", {
   )
   expect_s3_class(resp_ctx_cmd_run, "httr2_request")
 
+  expect_error(
+    db_context_command_run("cluster", "context", perform_request = FALSE),
+    "exactly one"
+  )
   # can't use both command and command_file args
   expect_error({
     db_context_command_run(

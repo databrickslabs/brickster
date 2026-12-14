@@ -39,19 +39,22 @@ db_context_command_run(
 \code{FALSE} the httr2 request is returned \emph{without} being performed.}
 }
 \value{
-If \code{perform_request = TRUE}, returns endpoint-specific API output. If \code{FALSE}, returns an \code{httr2_request}.
+With \code{perform_request = TRUE}, a list with the command \code{id}
+and resolved \code{language}. With \code{FALSE}, an \code{httr2_request}.
 }
 \description{
 Run a Command
 }
 \seealso{
-Other Execution Context API: 
+Other Execution Context API:
 \code{\link{db_context_command_cancel}()},
 \code{\link{db_context_command_parse}()},
 \code{\link{db_context_command_run_and_wait}()},
 \code{\link{db_context_command_status}()},
 \code{\link{db_context_create}()},
 \code{\link{db_context_destroy}()},
-\code{\link{db_context_status}()}
+\code{\link{db_context_manager}},
+\code{\link{db_context_status}()},
+\code{\link{db_repl}()}
 }
 \concept{Execution Context API}

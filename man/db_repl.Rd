@@ -29,6 +29,18 @@ Remote REPL to Databricks Cluster
 }
 \details{
 \code{db_repl()} will take over the existing console and allow execution of
-commands against a Databricks cluster. For RStudio users there are Addins
-which can be bound to keyboard shortcuts to improve usability.
+commands against a Databricks cluster.
 }
+\seealso{
+Other Execution Context API:
+\code{\link{db_context_command_cancel}()},
+\code{\link{db_context_command_parse}()},
+\code{\link{db_context_command_run}()},
+\code{\link{db_context_command_run_and_wait}()},
+\code{\link{db_context_command_status}()},
+\code{\link{db_context_create}()},
+\code{\link{db_context_destroy}()},
+\code{\link{db_context_manager}},
+\code{\link{db_context_status}()}
+}
+\concept{Execution Context API}

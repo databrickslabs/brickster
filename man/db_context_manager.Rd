@@ -6,6 +6,8 @@
 \value{
 A new \code{databricks_context_manager} object.
 
+The response from \code{\link[=db_context_destroy]{db_context_destroy()}}.
+
 Command results
 }
 \description{
@@ -14,9 +16,22 @@ Databricks Execution Context Manager (R6 Class)
 Databricks Execution Context Manager (R6 Class)
 }
 \details{
-\code{db_context_manager()} provides a simple interface to send commands to
-Databricks cluster and return the results.
+Use \code{db_context_manager$new()} to create an execution context and
+\verb{$cmd_run()} to run commands on a Databricks cluster.
 }
+\seealso{
+Other Execution Context API:
+\code{\link{db_context_command_cancel}()},
+\code{\link{db_context_command_parse}()},
+\code{\link{db_context_command_run}()},
+\code{\link{db_context_command_run_and_wait}()},
+\code{\link{db_context_command_status}()},
+\code{\link{db_context_create}()},
+\code{\link{db_context_destroy}()},
+\code{\link{db_context_status}()},
+\code{\link{db_repl}()}
+}
+\concept{Execution Context API}
 \section{Methods}{
 \subsection{Public methods}{
 \itemize{
@@ -78,7 +93,7 @@ Execute a command against a Databricks cluster
 \describe{
 \item{\code{cmd}}{code to execute against Databricks cluster}
 
-\item{\code{language}}{One of \code{r}, \code{py}, \code{scala}, \code{sql}, or \code{sh}.}
+\item{\code{language}}{Defaults to the language used when creating the manager.}
 }
 \if{html}{\out{</div>}}
 }
