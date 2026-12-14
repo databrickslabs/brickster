@@ -305,9 +305,13 @@ sources using <code><a href="../reference/db_libs_install.html">db_libs_install(
 <span>    <span class="fu"><a href="../reference/lib_cran.html">lib_cran</a></span><span class="op">(</span>package <span class="op">=</span> <span class="st">"dplyr"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>For convenience the <code><a href="../reference/wait_for_lib_installs.html">wait_for_lib_installs()</a></code> function
-will block until all the libraries for the specified cluster have
-finished installing.</p>
+<p><code><a href="../reference/wait_for_lib_installs.html">wait_for_lib_installs()</a></code> waits for pending, resolving and
+installing libraries. Like <code><a href="../reference/get_and_start_cluster.html">get_and_start_cluster()</a></code> and
+<code><a href="../reference/get_and_start_warehouse.html">get_and_start_warehouse()</a></code>, it stops polling after 20
+minutes by default. Set <code>poll_timeout</code> in seconds to change
+this limit, or use <code>poll_timeout = Inf</code> to wait indefinitely.
+A timeout stops local polling and leaves the remote operation
+running.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/wait_for_lib_installs.html">wait_for_lib_installs</a></span><span class="op">(</span>cluster_id <span class="op">=</span> <span class="va">new_cluster</span><span class="op">$</span><span class="va">cluster_id</span><span class="op">)</span></span></code></pre></div>
 <p>Installation of libraries is asynchronous and will complete in the

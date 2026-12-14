@@ -58,4 +58,5 @@ impact but is not an error.
 Other Libraries API:
 [`db_libs_all_cluster_statuses()`](https://databrickslabs.github.io/brickster/reference/db_libs_all_cluster_statuses.md),
 [`db_libs_cluster_status()`](https://databrickslabs.github.io/brickster/reference/db_libs_cluster_status.md),
-[`db_libs_install()`](https://databrickslabs.github.io/brickster/reference/db_libs_install.md)
+[`db_libs_install()`](https://databrickslabs.github.io/brickster/reference/db_libs_install.md),
+[`wait_for_lib_installs()`](https://databrickslabs.github.io/brickster/reference/wait_for_lib_installs.md)

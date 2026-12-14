@@ -49,4 +49,5 @@ installed on this specific cluster.
 Other Libraries API:
 [`db_libs_cluster_status()`](https://databrickslabs.github.io/brickster/reference/db_libs_cluster_status.md),
 [`db_libs_install()`](https://databrickslabs.github.io/brickster/reference/db_libs_install.md),
-[`db_libs_uninstall()`](https://databrickslabs.github.io/brickster/reference/db_libs_uninstall.md)
+[`db_libs_uninstall()`](https://databrickslabs.github.io/brickster/reference/db_libs_uninstall.md),
+[`wait_for_lib_installs()`](https://databrickslabs.github.io/brickster/reference/wait_for_lib_installs.md)

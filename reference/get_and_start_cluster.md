@@ -10,7 +10,8 @@ get_and_start_cluster(
   polling_interval = 5,
   host = db_host(),
   token = db_token(),
-  silent = FALSE
+  silent = FALSE,
+  poll_timeout = 1200
 )
 ```
 
@@ -22,7 +23,7 @@ get_and_start_cluster(
 
 - polling_interval:
 
-  Number of seconds to wait between status checks
+  Non-negative number of seconds between status checks.
 
 - host:
 
@@ -36,17 +37,23 @@ get_and_start_cluster(
 
 - silent:
 
-  Boolean (default: `FALSE`), will emit cluster state progress if
-  `TRUE`.
+  If `TRUE`, suppress cluster startup progress.
+
+- poll_timeout:
+
+  Maximum number of seconds to spend polling. Defaults to 1,200 seconds
+  (20 minutes). Use `Inf` to wait indefinitely. The timeout does not
+  interrupt an HTTP request in progress or cancel remote work.
 
 ## Value
 
+The last
 [`db_cluster_get()`](https://databrickslabs.github.io/brickster/reference/db_cluster_get.md)
+response. Check `state` for `RUNNING`, `TERMINATING` or `TERMINATED`.
 
 ## Details
 
-Get information regarding a Databricks cluster. If the cluster is
-inactive it will be started and wait until the cluster is active.
+Starts a terminated cluster and waits for it to become active.
 
 ## See also
 

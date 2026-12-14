@@ -2,6 +2,20 @@
 
 ## brickster (development version)
 
+- [`get_and_start_warehouse()`](https://databrickslabs.github.io/brickster/reference/get_and_start_warehouse.md)
+  reports failed starts, including a return to `STOPPED` after
+  `STARTING`.
+- [`get_and_start_warehouse()`](https://databrickslabs.github.io/brickster/reference/get_and_start_warehouse.md),
+  [`get_and_start_cluster()`](https://databrickslabs.github.io/brickster/reference/get_and_start_cluster.md)
+  and
+  [`wait_for_lib_installs()`](https://databrickslabs.github.io/brickster/reference/wait_for_lib_installs.md)
+  stop polling after 20 minutes by default. Pass `poll_timeout = Inf` to
+  wait indefinitely.
+- [`get_and_start_cluster()`](https://databrickslabs.github.io/brickster/reference/get_and_start_cluster.md)
+  avoids starting a cluster that is terminating or in an error state.
+- [`wait_for_lib_installs()`](https://databrickslabs.github.io/brickster/reference/wait_for_lib_installs.md)
+  now waits for pending and resolving libraries as well as active
+  installations.
 - [`db_query_update()`](https://databrickslabs.github.io/brickster/reference/db_query_update.md)
   accepts `OWNER` and `VIEWER`, includes only supplied fields in the
   update mask, and rejects empty updates.

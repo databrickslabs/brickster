@@ -10,7 +10,8 @@ wait_for_lib_installs(
   polling_interval = 5,
   allow_failures = FALSE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = 1200
 )
 ```
 
@@ -22,12 +23,12 @@ wait_for_lib_installs(
 
 - polling_interval:
 
-  Number of seconds to wait between status checks
+  Non-negative number of seconds between status checks.
 
 - allow_failures:
 
-  If `FALSE` (default) will error if any libraries status is `FAILED`.
-  When `TRUE` any `FAILED` installs will be presented as a warning.
+  If `TRUE`, wait for remaining installations and warn about failures.
+  By default, a failed installation raises an error immediately.
 
 - host:
 
@@ -39,14 +40,26 @@ wait_for_lib_installs(
   Databricks workspace token, defaults to calling
   [`db_token()`](https://databrickslabs.github.io/brickster/reference/db_token.md).
 
+- poll_timeout:
+
+  Maximum number of seconds to spend polling. Defaults to 1,200 seconds
+  (20 minutes). Use `Inf` to wait indefinitely. The timeout does not
+  interrupt an HTTP request in progress or cancel remote work.
+
+## Value
+
+`NULL` when no installations are in progress.
+
 ## Details
 
-Library installs on Databricks clusters are asynchronous, this function
-allows you to repeatedly check installation status of each library.
-
-Can be used to block any scripts until required dependencies are
-installed.
+Waits while any library is pending, resolving or installing.
 
 ## See also
 
 [`db_libs_cluster_status()`](https://databrickslabs.github.io/brickster/reference/db_libs_cluster_status.md)
+
+Other Libraries API:
+[`db_libs_all_cluster_statuses()`](https://databrickslabs.github.io/brickster/reference/db_libs_all_cluster_statuses.md),
+[`db_libs_cluster_status()`](https://databrickslabs.github.io/brickster/reference/db_libs_cluster_status.md),
+[`db_libs_install()`](https://databrickslabs.github.io/brickster/reference/db_libs_install.md),
+[`db_libs_uninstall()`](https://databrickslabs.github.io/brickster/reference/db_libs_uninstall.md)

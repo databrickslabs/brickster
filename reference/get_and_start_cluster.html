@@ -57,7 +57,8 @@
 <span>  polling_interval <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  host <span class="op">=</span> <span class="fu"><a href="db_host.html">db_host</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  silent <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  silent <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  poll_timeout <span class="op">=</span> <span class="fl">1200</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -70,7 +71,7 @@
 
 
 <dt id="arg-polling-interval">polling_interval<a class="anchor" aria-label="anchor" href="#arg-polling-interval"></a></dt>
-<dd><p>Number of seconds to wait between status checks</p></dd>
+<dd><p>Non-negative number of seconds between status checks.</p></dd>
 
 
 <dt id="arg-host">host<a class="anchor" aria-label="anchor" href="#arg-host"></a></dt>
@@ -82,18 +83,23 @@
 
 
 <dt id="arg-silent">silent<a class="anchor" aria-label="anchor" href="#arg-silent"></a></dt>
-<dd><p>Boolean (default: <code>FALSE</code>), will emit cluster state progress
-if <code>TRUE</code>.</p></dd>
+<dd><p>If <code>TRUE</code>, suppress cluster startup progress.</p></dd>
+
+
+<dt id="arg-poll-timeout">poll_timeout<a class="anchor" aria-label="anchor" href="#arg-poll-timeout"></a></dt>
+<dd><p>Maximum number of seconds to spend polling. Defaults to
+1,200 seconds (20 minutes). Use <code>Inf</code> to wait indefinitely. The timeout
+does not interrupt an HTTP request in progress or cancel remote work.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p><code><a href="db_cluster_get.html">db_cluster_get()</a></code></p>
+    <p>The last <code><a href="db_cluster_get.html">db_cluster_get()</a></code> response. Check <code>state</code> for <code>RUNNING</code>,
+<code>TERMINATING</code> or <code>TERMINATED</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Get information regarding a Databricks cluster. If the cluster is
-inactive it will be started and wait until the cluster is active.</p>
+    <p>Starts a terminated cluster and waits for it to become active.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

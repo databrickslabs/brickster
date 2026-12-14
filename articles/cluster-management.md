@@ -189,10 +189,15 @@ db_libs_install(
 )
 ```
 
-For convenience the
 [`wait_for_lib_installs()`](https://databrickslabs.github.io/brickster/reference/wait_for_lib_installs.md)
-function will block until all the libraries for the specified cluster
-have finished installing.
+waits for pending, resolving and installing libraries. Like
+[`get_and_start_cluster()`](https://databrickslabs.github.io/brickster/reference/get_and_start_cluster.md)
+and
+[`get_and_start_warehouse()`](https://databrickslabs.github.io/brickster/reference/get_and_start_warehouse.md),
+it stops polling after 20 minutes by default. Set `poll_timeout` in
+seconds to change this limit, or use `poll_timeout = Inf` to wait
+indefinitely. A timeout stops local polling and leaves the remote
+operation running.
 
 ``` r
 

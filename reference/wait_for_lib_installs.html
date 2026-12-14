@@ -57,7 +57,8 @@
 <span>  polling_interval <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  allow_failures <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  host <span class="op">=</span> <span class="fu"><a href="db_host.html">db_host</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  poll_timeout <span class="op">=</span> <span class="fl">1200</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -70,13 +71,12 @@
 
 
 <dt id="arg-polling-interval">polling_interval<a class="anchor" aria-label="anchor" href="#arg-polling-interval"></a></dt>
-<dd><p>Number of seconds to wait between status checks</p></dd>
+<dd><p>Non-negative number of seconds between status checks.</p></dd>
 
 
 <dt id="arg-allow-failures">allow_failures<a class="anchor" aria-label="anchor" href="#arg-allow-failures"></a></dt>
-<dd><p>If <code>FALSE</code> (default) will error if any libraries status
-is <code>FAILED</code>. When <code>TRUE</code> any <code>FAILED</code> installs will be presented as a
-warning.</p></dd>
+<dd><p>If <code>TRUE</code>, wait for remaining installations and warn
+about failures. By default, a failed installation raises an error immediately.</p></dd>
 
 
 <dt id="arg-host">host<a class="anchor" aria-label="anchor" href="#arg-host"></a></dt>
@@ -86,16 +86,29 @@ warning.</p></dd>
 <dt id="arg-token">token<a class="anchor" aria-label="anchor" href="#arg-token"></a></dt>
 <dd><p>Databricks workspace token, defaults to calling <code><a href="db_token.html">db_token()</a></code>.</p></dd>
 
+
+<dt id="arg-poll-timeout">poll_timeout<a class="anchor" aria-label="anchor" href="#arg-poll-timeout"></a></dt>
+<dd><p>Maximum number of seconds to spend polling. Defaults to
+1,200 seconds (20 minutes). Use <code>Inf</code> to wait indefinitely. The timeout
+does not interrupt an HTTP request in progress or cancel remote work.</p></dd>
+
 </dl></div>
     <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p><code>NULL</code> when no installations are in progress.</p>
+    </div>
+    <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Library installs on Databricks clusters are asynchronous, this function
-allows you to repeatedly check installation status of each library.</p>
-<p>Can be used to block any scripts until required dependencies are installed.</p>
+    <p>Waits while any library is pending, resolving or installing.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="db_libs_cluster_status.html">db_libs_cluster_status()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="db_libs_cluster_status.html">db_libs_cluster_status()</a></code></p>
+<p>Other Libraries API:
+<code><a href="db_libs_all_cluster_statuses.html">db_libs_all_cluster_statuses()</a></code>,
+<code><a href="db_libs_cluster_status.html">db_libs_cluster_status()</a></code>,
+<code><a href="db_libs_install.html">db_libs_install()</a></code>,
+<code><a href="db_libs_uninstall.html">db_libs_uninstall()</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

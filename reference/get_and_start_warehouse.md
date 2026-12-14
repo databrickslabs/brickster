@@ -9,7 +9,8 @@ get_and_start_warehouse(
   id,
   polling_interval = 5,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = 1200
 )
 ```
 
@@ -21,7 +22,7 @@ get_and_start_warehouse(
 
 - polling_interval:
 
-  Number of seconds to wait between status checks
+  Non-negative number of seconds between status checks.
 
 - host:
 
@@ -33,14 +34,21 @@ get_and_start_warehouse(
   Databricks workspace token, defaults to calling
   [`db_token()`](https://databrickslabs.github.io/brickster/reference/db_token.md).
 
+- poll_timeout:
+
+  Maximum number of seconds to spend polling. Defaults to 1,200 seconds
+  (20 minutes). Use `Inf` to wait indefinitely. The timeout does not
+  interrupt an HTTP request in progress or cancel remote work.
+
 ## Value
 
-[`db_sql_warehouse_get()`](https://databrickslabs.github.io/brickster/reference/db_sql_warehouse_get.md)
+The running warehouse returned by
+[`db_sql_warehouse_get()`](https://databrickslabs.github.io/brickster/reference/db_sql_warehouse_get.md).
 
 ## Details
 
-Get information regarding a Databricks cluster. If the cluster is
-inactive it will be started and wait until the cluster is active.
+Starts a stopped warehouse once. If startup has already begun, waits for
+it to finish. A warehouse that stops during startup raises an error.
 
 ## See also
 
