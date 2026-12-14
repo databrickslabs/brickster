@@ -11,6 +11,10 @@
 #' The translation collects and multiplies each cumulative prefix, so large
 #' partitions can be expensive.
 #'
+#' `weighted.mean(x, w)` skips rows where `x` or `w` is SQL `NULL`. It returns
+#' `NULL` when there are no usable pairs or the weights sum to zero. In
+#' `mutate()`, both sums use the same group and window frame.
+#'
 #' @importFrom dbplyr sql_table_analyze sql_query_fields
 #' @importFrom dbplyr dbplyr_edition sql_query_save db_collect
 #' @importFrom dplyr copy_to
@@ -181,20 +185,6 @@ copy_to.DatabricksConnection <- function(
 # Slightly modified version of sparklyr/R/dplyr_sql_translation.R (thank you!)
 #' @importFrom rlang %||%
 spark_sql_translation <- function(con) {
-  win_recycled_params <- function(prefix) {
-    function(x, y) {
-      # Use win_current_frame() once exported form `dbplyr`
-      sql_context <- get("sql_context", envir = asNamespace("dbplyr"))
-      frame <- sql_context$frame
-
-      dbplyr::win_over(
-        dbplyr::build_sql(dbplyr::sql(prefix), "(", x, ",", y, ")"),
-        partition = dbplyr::win_current_group(),
-        order = if (!is.null(frame)) dbplyr::win_current_order(),
-        frame = frame
-      )
-    }
-  }
   sql_if_else <- function(cond, if_true, if_false, if_missing = NULL) {
     dbplyr::build_sql(
       "IF(ISNULL(",
@@ -211,29 +201,13 @@ spark_sql_translation <- function(con) {
     )
   }
 
-  weighted_mean_sql <- function(x, w) {
-    x <- dbplyr::build_sql(x)
-    w <- dbplyr::build_sql(w)
-    dbplyr::sql(
-      paste(
-        "CAST(SUM(IF(ISNULL(",
-        w,
-        "), 0, ",
-        w,
-        ") * IF(ISNULL(",
-        x,
-        "), 0, ",
-        x,
-        ")) AS DOUBLE)",
-        "/",
-        "CAST(SUM(IF(ISNULL(",
-        w,
-        "), 0, ",
-        w,
-        ") * IF(ISNULL(",
-        x,
-        "), 0, 1)) AS DOUBLE)"
-      )
+  weighted_mean_sql <- function(x, w, sum_sql) {
+    # SUM skips NULL products, so omit the matching weight when x is NULL.
+    product <- dbplyr::build_sql("CAST(", x, " AS DOUBLE) * (", w, ")")
+    weight <- dbplyr::build_sql("IF(ISNULL(", x, "), NULL, CAST(", w, " AS DOUBLE))")
+    dbplyr::build_sql(
+      "TRY_DIVIDE(", sum_sql(product, na.rm = TRUE), ", ",
+      sum_sql(weight, na.rm = TRUE), ")"
     )
   }
 
@@ -396,28 +370,12 @@ spark_sql_translation <- function(con) {
       sd = dbplyr::sql_aggregate("STDDEV_SAMP", "sd"),
       var = dbplyr::sql_aggregate("VAR_SAMP", "var"),
       weighted.mean = function(x, w) {
-        weighted_mean_sql(x, w)
+        weighted_mean_sql(x, w, dbplyr::base_agg$sum)
       }
     ),
 
     window = dbplyr::sql_translator(
       .parent = dbplyr::base_win,
-      lag = function(x, n = 1L, default = NA, order_by = NULL) {
-        dbplyr::base_win$lag(
-          x = x,
-          n = as.integer(n),
-          default = default,
-          order = order_by
-        )
-      },
-      lead = function(x, n = 1L, default = NA, order_by = NULL) {
-        dbplyr::base_win$lead(
-          x = x,
-          n = as.integer(n),
-          default = default,
-          order = order_by
-        )
-      },
       count = function() {
         dbplyr::win_over(
           dbplyr::sql("COUNT(*)"),
@@ -425,8 +383,8 @@ spark_sql_translation <- function(con) {
         )
       },
       n_distinct = dbplyr::win_absent("DISTINCT"),
-      cor = win_recycled_params("CORR"),
-      cov = win_recycled_params("COVAR_SAMP"),
+      cor = dbplyr::win_aggregate_2("CORR"),
+      cov = dbplyr::win_aggregate_2("COVAR_SAMP"),
       sd = dbplyr::win_recycled("STDDEV_SAMP"),
       var = dbplyr::win_recycled("VAR_SAMP"),
       cumprod = function(x) {
@@ -443,10 +401,7 @@ spark_sql_translation <- function(con) {
         )
       },
       weighted.mean = function(x, w) {
-        dbplyr::win_over(
-          weighted_mean_sql(x, w),
-          partition = dbplyr::win_current_group()
-        )
+        weighted_mean_sql(x, w, dbplyr::base_win$sum)
       }
     )
   )

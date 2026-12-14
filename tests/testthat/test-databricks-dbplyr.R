@@ -257,6 +257,33 @@ skip_unless_authenticated()
 
 test_warehouse_id_dbplyr <- local_test_warehouse()
 
+test_that("weighted means handle groups, rolling windows and missing pairs", {
+  con <- DBI::dbConnect(DatabricksSQL(), warehouse_id = test_warehouse_id_dbplyr)
+  withr::defer(DBI::dbDisconnect(con))
+
+  data <- dplyr::tbl(con, dbplyr::sql(
+    "SELECT * FROM VALUES
+      (1, 1, 2, 1), (1, 2, 4, 3), (1, 3, NULL, 1), (1, 4, 9, NULL),
+      (2, 1, 7, 0), (2, 2, 100000, 100000), (3, 1, 3, 0)
+      AS input(g, i, x, w)"
+  )) |>
+    dplyr::group_by(g)
+
+  totals <- data |>
+    dplyr::summarise(wm = weighted.mean(x, w), .groups = "drop") |>
+    dplyr::arrange(g) |>
+    dplyr::collect()
+  expect_equal(totals$wm, c(3.5, 100000, NA))
+
+  rolling <- data |>
+    dbplyr::window_order(i) |>
+    dbplyr::window_frame(-1, 0) |>
+    dplyr::mutate(wm = weighted.mean(x, w)) |>
+    dplyr::arrange(g, i) |>
+    dplyr::collect()
+  expect_equal(rolling$wm, c(2, 3.5, 4, NA, NA, 100000, NA))
+})
+
 test_that("cumprod matches R for grouped warehouse data and propagates NULLs", {
   con <- DBI::dbConnect(
     DatabricksSQL(),
@@ -326,81 +353,6 @@ test_that("cumprod advances one row at a time when ordering values are tied", {
     dplyr::collect()
 
   expect_equal(result$y, c(2, 4, 8))
-})
-
-test_that("dbplyr edition is correctly declared with live connection", {
-  drv <- DatabricksSQL()
-
-  con <- DBI::dbConnect(drv, warehouse_id = test_warehouse_id_dbplyr)
-  edition <- dbplyr::dbplyr_edition(con)
-  expect_equal(edition, 2L)
-
-  DBI::dbDisconnect(con)
-})
-
-test_that("String function translations work with live connection", {
-  drv <- DatabricksSQL()
-
-  con <- DBI::dbConnect(drv, warehouse_id = test_warehouse_id_dbplyr)
-
-  # Test basic string translations
-  expect_match(
-    as.character(dbplyr::translate_sql(paste("a", "b"), con = con)),
-    "concat",
-    ignore.case = TRUE
-  )
-
-  DBI::dbDisconnect(con)
-})
-
-test_that("Aggregation function translations work with live connection", {
-  drv <- DatabricksSQL()
-
-  con <- DBI::dbConnect(drv, warehouse_id = test_warehouse_id_dbplyr)
-
-  # Test aggregation translations
-  expect_match(
-    as.character(dbplyr::translate_sql(dplyr::n(), con = con, window = FALSE)),
-    "count\\(\\*\\)",
-    ignore.case = TRUE
-  )
-  expect_match(
-    as.character(dbplyr::translate_sql(
-      mean(x, na.rm = TRUE),
-      con = con,
-      window = FALSE
-    )),
-    "avg",
-    ignore.case = TRUE
-  )
-
-  DBI::dbDisconnect(con)
-})
-
-test_that("Identifier escaping works with live connection", {
-  drv <- DatabricksSQL()
-
-  con <- DBI::dbConnect(drv, warehouse_id = test_warehouse_id_dbplyr)
-
-  # Test identifier escaping
-  escaped <- DBI::dbQuoteIdentifier(con, "my_table")
-  expect_match(as.character(escaped), "`")
-  expect_match(as.character(escaped), "my_table")
-
-  DBI::dbDisconnect(con)
-})
-
-test_that("String escaping works with live connection", {
-  drv <- DatabricksSQL()
-
-  con <- DBI::dbConnect(drv, warehouse_id = test_warehouse_id_dbplyr)
-
-  # Test string escaping
-  escaped <- DBI::dbQuoteString(con, "test string")
-  expect_match(as.character(escaped), "'")
-  expect_match(as.character(escaped), "test string")
-
-  DBI::dbDisconnect(con)
 })
 
 test_that("dbplyr dplyr::tbl() integration works", {

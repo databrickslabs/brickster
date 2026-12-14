@@ -50,6 +50,20 @@ test_that("spark SQL translator handles Databricks-specific conditional, date, a
   ))
   expect_match(sql_weighted_mean, "SUM\\(", ignore.case = TRUE)
   expect_match(sql_weighted_mean, "ISNULL", ignore.case = TRUE)
+  expect_false(grepl("OVER", sql_weighted_mean, fixed = TRUE))
+})
+
+test_that("weighted means and paired statistics respect the selected window", {
+  con <- make_test_con()
+  sql <- as.character(dbplyr::translate_sql(
+    weighted.mean(x, w), cor(x, y), cov(x, y),
+    con = con, vars_group = "g", vars_order = "i", vars_frame = c(-1, 0)
+  ))
+  frame <- "OVER (PARTITION BY `g` ORDER BY `i` ROWS 1 PRECEDING)"
+  expect_match(sql[[1]], paste0(frame, ", SUM("), fixed = TRUE)
+  expect_true(endsWith(sql[[1]], paste0(frame, ")")))
+  expect_match(sql[[2]], paste("CORR(`x`, `y`)", frame), fixed = TRUE)
+  expect_match(sql[[3]], paste("COVAR_SAMP(`x`, `y`)", frame), fixed = TRUE)
 })
 
 test_that("sql_query_fields emits LIMIT 0 wrapper", {

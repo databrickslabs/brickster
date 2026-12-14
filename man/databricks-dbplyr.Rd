@@ -13,4 +13,8 @@ values to subsequent rows in the group. Use \code{\link[dbplyr:window_order]{dbp
 unique ordering (including a tie-breaker where needed) for reproducible results.
 The translation collects and multiplies each cumulative prefix, so large
 partitions can be expensive.
+
+\code{weighted.mean(x, w)} skips rows where \code{x} or \code{w} is SQL \code{NULL}. It returns
+\code{NULL} when there are no usable pairs or the weights sum to zero. In
+\code{mutate()}, both sums use the same group and window frame.
 }
