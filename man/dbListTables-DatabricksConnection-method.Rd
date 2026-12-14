@@ -2,7 +2,7 @@
 % Please edit documentation in R/databricks-dbi.R
 \name{dbListTables,DatabricksConnection-method}
 \alias{dbListTables,DatabricksConnection-method}
-\title{List tables in Databricks catalog/schema}
+\title{List tables in the connection's catalog and schema}
 \usage{
 \S4method{dbListTables}{DatabricksConnection}(conn, ...)
 }
@@ -15,5 +15,15 @@
 Character vector of table names
 }
 \description{
-List tables in Databricks catalog/schema
+List tables in the connection's catalog and schema
 }
+\seealso{
+Other DBI table metadata:
+\code{\link{dbExistsTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbExistsTable,DatabricksConnection,Id-method}},
+\code{\link{dbExistsTable,DatabricksConnection,character-method}},
+\code{\link{dbListFields,DatabricksConnection,AsIs-method}},
+\code{\link{dbListFields,DatabricksConnection,Id-method}},
+\code{\link{dbListFields,DatabricksConnection,character-method}}
+}
+\concept{DBI table metadata}

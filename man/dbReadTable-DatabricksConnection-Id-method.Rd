@@ -9,9 +9,11 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name as Id object}
+\item{name}{A \code{\link[DBI:Id]{DBI::Id()}} with the components of the table name.}
 
-\item{...}{Additional arguments passed to dbGetQuery}
+\item{...}{Additional arguments passed to \code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}}.
+To limit rows, supply \code{name} explicitly so R does not partially match
+\code{n} to \code{name}, as in \code{dbReadTable(conn, name = "orders", n = 100)}.}
 }
 \value{
 A data.frame with table contents
@@ -19,3 +21,9 @@ A data.frame with table contents
 \description{
 Read a Databricks table (Id method)
 }
+\seealso{
+Other DBI table reads:
+\code{\link{dbReadTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbReadTable,DatabricksConnection,character-method}}
+}
+\concept{DBI table reads}

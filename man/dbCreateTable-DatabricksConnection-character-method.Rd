@@ -9,15 +9,18 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name to create}
+\item{name}{A table name, \code{schema.table} or \code{catalog.schema.table}.
+Use \code{\link[DBI:Id]{DBI::Id()}} for literal dots in a component or \code{\link[DBI:SQL]{DBI::SQL()}} for
+an already quoted table name.}
 
 \item{fields}{Either a named character vector of types or a data frame}
 
 \item{...}{Additional arguments (ignored)}
 
-\item{row.names}{Ignored (included for DBI compatibility)}
+\item{row.names}{Ignored. Included for DBI compatibility.}
 
-\item{temporary}{If \code{TRUE}, create temporary table (NOT SUPPORTED - will error)}
+\item{temporary}{Use \code{FALSE}. The SQL Statement Execution API does not
+support temporary tables.}
 }
 \value{
 \code{TRUE} invisibly on success
@@ -25,3 +28,18 @@
 \description{
 Create an empty Databricks table
 }
+\seealso{
+Other DBI table writes:
+\code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbCreateTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbCreateTable,DatabricksConnection,Id-method}},
+\code{\link{dbDataType,DatabricksConnection-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,Id-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,character-method}},
+\code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}
+}
+\concept{DBI table writes}

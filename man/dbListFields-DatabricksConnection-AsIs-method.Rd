@@ -9,7 +9,7 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name as AsIs object (from I())}
+\item{name}{A table name wrapped in \code{I()}.}
 
 \item{...}{Additional arguments (ignored)}
 }
@@ -19,3 +19,13 @@ Character vector of column names
 \description{
 List column names of a Databricks table (AsIs method)
 }
+\seealso{
+Other DBI table metadata:
+\code{\link{dbExistsTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbExistsTable,DatabricksConnection,Id-method}},
+\code{\link{dbExistsTable,DatabricksConnection,character-method}},
+\code{\link{dbListFields,DatabricksConnection,Id-method}},
+\code{\link{dbListFields,DatabricksConnection,character-method}},
+\code{\link{dbListTables,DatabricksConnection-method}}
+}
+\concept{DBI table metadata}

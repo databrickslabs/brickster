@@ -642,21 +642,20 @@ setMethod("show", "DatabricksResult", function(object) {
 
 # Table and Database Metadata Methods -----------------------------------------
 
-#' List tables in Databricks catalog/schema
+#' List tables in the connection's catalog and schema
 #' @param conn A DatabricksConnection object
 #' @param ... Additional arguments (ignored)
 #' @returns Character vector of table names
+#' @family DBI table metadata
 #' @export
 setMethod("dbListTables", "DatabricksConnection", function(conn, ...) {
   db_assert_valid_conn(conn)
 
-  # Use SQL query approach (standard for DBI drivers)
-  sql <- if (nzchar(conn@catalog) && nzchar(conn@schema)) {
-    paste0("SHOW TABLES IN ", conn@catalog, ".", conn@schema)
-  } else if (nzchar(conn@schema)) {
-    paste0("SHOW TABLES IN ", conn@schema)
-  } else {
-    "SHOW TABLES"
+  sql <- "SHOW TABLES"
+  if (nzchar(conn@schema)) {
+    parts <- c(conn@catalog, conn@schema)
+    path <- paste(db_quote_identifier_parts(parts[nzchar(parts)]), collapse = ".")
+    sql <- paste(sql, "IN", path)
   }
 
   result <- dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE)
@@ -672,7 +671,7 @@ setMethod("dbListTables", "DatabricksConnection", function(conn, ...) {
   }
 })
 
-db_table_exists <- function(conn, name) {
+db_table_exists <- function(conn, name, ...) {
   !is.null(db_table_description(conn, name))
 }
 
@@ -690,243 +689,179 @@ db_table_description <- function(conn, name) {
 
 #' Check if table exists in Databricks
 #' @param conn A DatabricksConnection object
-#' @param name Table name to check. Use `schema.table`, `catalog.schema.table`
-#'   or [DBI::Id()] for a qualified table name.
+#' @param name A table name, `schema.table` or `catalog.schema.table`.
+#'   Use [DBI::Id()] for literal dots in a component or [DBI::SQL()] for
+#'   an already quoted table name.
 #' @param ... Additional arguments (ignored)
 #' @returns `TRUE` if the table exists or `FALSE` if the warehouse reports a
 #'   missing table or view. Other errors, including permission failures, propagate.
+#' @family DBI table metadata
 #' @export
 setMethod(
   "dbExistsTable",
   signature = c(conn = "DatabricksConnection", name = "character"),
-  function(conn, name, ...) db_table_exists(conn, name)
+  db_table_exists
 )
 
 #' Check if table exists (Id method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as Id object
-#' @param ... Additional arguments (ignored)
+#' @param name A [DBI::Id()] with the components of the table name.
+#' @inheritParams dbExistsTable,DatabricksConnection,character-method
 #' @returns `TRUE` if the table exists or `FALSE` if the warehouse reports a
 #'   missing table or view. Other errors, including permission failures, propagate.
+#' @family DBI table metadata
 #' @export
 setMethod(
   "dbExistsTable",
   signature = c(conn = "DatabricksConnection", name = "Id"),
-  function(conn, name, ...) db_table_exists(conn, name)
+  db_table_exists
 )
 
 #' Check if table exists (AsIs method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as AsIs object (from I())
-#' @param ... Additional arguments (ignored)
+#' @param name A table name wrapped in `I()`.
+#' @inheritParams dbExistsTable,DatabricksConnection,character-method
 #' @returns `TRUE` if the table exists or `FALSE` if the warehouse reports a
 #'   missing table or view. Other errors, including permission failures, propagate.
+#' @family DBI table metadata
 #' @export
 setMethod(
   "dbExistsTable",
   signature = c(conn = "DatabricksConnection", name = "AsIs"),
-  function(conn, name, ...) db_table_exists(conn, name)
+  db_table_exists
 )
 
+db_remove_table <- function(conn, name, ...) {
+  db_assert_valid_conn(conn)
+  dbExecute(conn, paste("DROP TABLE", db_table_identifier(conn, name)))
+  invisible(TRUE)
+}
+
 #' Remove a Databricks table
-#' @param conn A DatabricksConnection object
-#' @param name Table name to remove
-#' @param ... Additional arguments (ignored)
+#' @inheritParams dbExistsTable,DatabricksConnection,character-method
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbRemoveTable",
   signature = c(conn = "DatabricksConnection", name = "character"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    quoted_name <- db_table_identifier(conn, name)
-
-    sql <- paste0("DROP TABLE ", quoted_name)
-    dbExecute(conn, sql)
-    invisible(TRUE)
-  }
+  db_remove_table
 )
 
 #' Remove a Databricks table (Id method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as Id object
-#' @param ... Additional arguments (ignored)
+#' @param name A [DBI::Id()] with the components of the table name.
+#' @inheritParams dbRemoveTable,DatabricksConnection,character-method
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbRemoveTable",
   signature = c(conn = "DatabricksConnection", name = "Id"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    quoted_name <- db_table_identifier(conn, name)
-
-    sql <- paste0("DROP TABLE ", quoted_name)
-    dbExecute(conn, sql)
-    invisible(TRUE)
-  }
+  db_remove_table
 )
 
 #' Remove a Databricks table (AsIs method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as AsIs object (from I())
-#' @param ... Additional arguments (ignored)
+#' @param name A table name wrapped in `I()`.
+#' @inheritParams dbRemoveTable,DatabricksConnection,character-method
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbRemoveTable",
   signature = c(conn = "DatabricksConnection", name = "AsIs"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    # Convert AsIs to character and use the character method
-    char_name <- as.character(name)
-    dbRemoveTable(conn, char_name)
-  }
+  db_remove_table
 )
 
+db_read_table <- function(conn, name, ...) {
+  db_assert_valid_conn(conn)
+  dbGetQuery(conn, paste("SELECT * FROM", db_table_identifier(conn, name)), ...)
+}
+
 #' Read a Databricks table
-#' @param conn A DatabricksConnection object
-#' @param name Table name to read
-#' @param ... Additional arguments passed to dbGetQuery
+#' @inheritParams dbExistsTable,DatabricksConnection,character-method
+#' @param ... Additional arguments passed to [DBI::dbGetQuery()].
+#'   To limit rows, supply `name` explicitly so R does not partially match
+#'   `n` to `name`, as in `dbReadTable(conn, name = "orders", n = 100)`.
 #' @returns A data.frame with table contents
+#' @family DBI table reads
 #' @export
 setMethod(
   "dbReadTable",
   signature = c(conn = "DatabricksConnection", name = "character"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    quoted_name <- db_table_identifier(conn, name)
-
-    sql <- paste0("SELECT * FROM ", quoted_name)
-    dbGetQuery(conn, sql, ...)
-  }
+  db_read_table
 )
 
 #' Read a Databricks table (Id method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as Id object
-#' @param ... Additional arguments passed to dbGetQuery
+#' @param name A [DBI::Id()] with the components of the table name.
+#' @inheritParams dbReadTable,DatabricksConnection,character-method
 #' @returns A data.frame with table contents
+#' @family DBI table reads
 #' @export
 setMethod(
   "dbReadTable",
   signature = c(conn = "DatabricksConnection", name = "Id"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    quoted_name <- db_table_identifier(conn, name)
-
-    sql <- paste0("SELECT * FROM ", quoted_name)
-    dbGetQuery(conn, sql, ...)
-  }
+  db_read_table
 )
 
 #' Read a Databricks table (AsIs method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as AsIs object (from I())
-#' @param ... Additional arguments passed to dbGetQuery
+#' @param name A table name wrapped in `I()`.
+#' @inheritParams dbReadTable,DatabricksConnection,character-method
 #' @returns A data.frame with table contents
+#' @family DBI table reads
 #' @export
 setMethod(
   "dbReadTable",
   signature = c(conn = "DatabricksConnection", name = "AsIs"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    # Convert AsIs to character and use the character method
-    char_name <- as.character(name)
-    dbReadTable(conn, char_name, ...)
-  }
+  db_read_table
 )
 
+db_create_table <- function(conn, name, fields, ..., row.names = NULL, temporary = FALSE) {
+  db_assert_valid_conn(conn)
+  if (temporary) {
+    cli::cli_abort("Temporary tables are not supported with the SQL Statement Execution API")
+  }
+
+  quoted_name <- db_table_identifier(conn, name)
+  fields_info <- db_prepare_create_table_fields(fields)
+  db_create_table_from_data(conn, quoted_name, fields_info$value, fields_info$field_types)
+  invisible(TRUE)
+}
+
 #' Create an empty Databricks table
-#' @param conn A DatabricksConnection object
-#' @param name Table name to create
+#' @inheritParams dbExistsTable,DatabricksConnection,character-method
 #' @param fields Either a named character vector of types or a data frame
-#' @param row.names Ignored (included for DBI compatibility)
-#' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
-#' @param ... Additional arguments (ignored)
+#' @param row.names Ignored. Included for DBI compatibility.
+#' @param temporary Use `FALSE`. The SQL Statement Execution API does not
+#'   support temporary tables.
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbCreateTable",
   signature = c(conn = "DatabricksConnection", name = "character"),
-  function(conn, name, fields, ..., row.names = NULL, temporary = FALSE) {
-    db_assert_valid_conn(conn)
-
-    if (temporary) {
-      cli::cli_abort(
-        "Temporary tables are not supported with the SQL Statement Execution API"
-      )
-    }
-
-    quoted_name <- db_table_identifier(conn, name)
-    fields_info <- db_prepare_create_table_fields(fields)
-    db_create_table_from_data(
-      conn,
-      quoted_name,
-      fields_info$value,
-      fields_info$field_types
-    )
-    invisible(TRUE)
-  }
+  db_create_table
 )
 
 #' Create an empty Databricks table (Id method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as Id object
-#' @param fields Either a named character vector of types or a data frame
-#' @param row.names Ignored (included for DBI compatibility)
-#' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
-#' @param ... Additional arguments (ignored)
+#' @param name A [DBI::Id()] with the components of the table name.
+#' @inheritParams dbCreateTable,DatabricksConnection,character-method
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbCreateTable",
   signature = c(conn = "DatabricksConnection", name = "Id"),
-  function(conn, name, fields, ..., row.names = NULL, temporary = FALSE) {
-    db_assert_valid_conn(conn)
-
-    if (temporary) {
-      cli::cli_abort(
-        "Temporary tables are not supported with the SQL Statement Execution API"
-      )
-    }
-
-    quoted_name <- db_table_identifier(conn, name)
-    fields_info <- db_prepare_create_table_fields(fields)
-    db_create_table_from_data(
-      conn,
-      quoted_name,
-      fields_info$value,
-      fields_info$field_types
-    )
-    invisible(TRUE)
-  }
+  db_create_table
 )
 
 #' Create an empty Databricks table (AsIs method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as AsIs object (from I())
-#' @param fields Either a named character vector of types or a data frame
-#' @param row.names Ignored (included for DBI compatibility)
-#' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
-#' @param ... Additional arguments (ignored)
+#' @param name A table name wrapped in `I()`.
+#' @inheritParams dbCreateTable,DatabricksConnection,character-method
 #' @returns `TRUE` invisibly on success
+#' @family DBI table writes
 #' @export
 setMethod(
   "dbCreateTable",
   signature = c(conn = "DatabricksConnection", name = "AsIs"),
-  function(conn, name, fields, ..., row.names = NULL, temporary = FALSE) {
-    db_assert_valid_conn(conn)
-
-    # Convert AsIs to character and use the character method
-    char_name <- as.character(name)
-    dbCreateTable(conn, char_name, fields, temporary = temporary, ...)
-  }
+  db_create_table
 )
 
 #' Get connection information
@@ -952,44 +887,46 @@ setMethod("dbGetInfo", "DatabricksConnection", function(dbObj, ...) {
   )
 })
 
+db_list_fields <- function(conn, name, ...) {
+  db_assert_valid_conn(conn)
+  # DESCRIBE TABLE also returns partition and clustering rows.
+  sql <- paste("SELECT * FROM", db_table_identifier(conn, name), "LIMIT 0")
+  names(dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE))
+}
+
 #' List column names of a Databricks table
-#' @param conn A DatabricksConnection object
-#' @param name Table name to describe
-#' @param ... Additional arguments (ignored)
+#' @inheritParams dbExistsTable,DatabricksConnection,character-method
 #' @returns Character vector of column names
+#' @family DBI table metadata
 #' @export
 setMethod(
   "dbListFields",
   signature = c(conn = "DatabricksConnection", name = "character"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
+  db_list_fields
+)
 
-    quoted_name <- db_table_identifier(conn, name)
-
-    # DESCRIBE TABLE also returns partition and clustering rows
-    sql <- paste0("SELECT * FROM ", quoted_name, " LIMIT 0")
-    result <- dbGetQuery(conn, sql, disposition = "INLINE", show_progress = FALSE)
-
-    names(result)
-  }
+#' List column names of a Databricks table (Id method)
+#' @param name A [DBI::Id()] with the components of the table name.
+#' @inheritParams dbListFields,DatabricksConnection,character-method
+#' @returns Character vector of column names
+#' @family DBI table metadata
+#' @export
+setMethod(
+  "dbListFields",
+  signature = c(conn = "DatabricksConnection", name = "Id"),
+  db_list_fields
 )
 
 #' List column names of a Databricks table (AsIs method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as AsIs object (from I())
-#' @param ... Additional arguments (ignored)
+#' @param name A table name wrapped in `I()`.
+#' @inheritParams dbListFields,DatabricksConnection,character-method
 #' @returns Character vector of column names
+#' @family DBI table metadata
 #' @export
 setMethod(
   "dbListFields",
   signature = c(conn = "DatabricksConnection", name = "AsIs"),
-  function(conn, name, ...) {
-    db_assert_valid_conn(conn)
-
-    # Convert AsIs to character and use the character method
-    char_name <- as.character(name)
-    dbListFields(conn, char_name)
-  }
+  db_list_fields
 )
 
 # Transaction methods (not supported)
@@ -1061,6 +998,7 @@ warehouse_id_from_http_path <- function(http_path) {
 }
 
 db_table_identifier <- function(conn, name) {
+  if (inherits(name, "AsIs")) name <- as.character(name)
   if (inherits(name, "Id")) return(dbQuoteIdentifier(conn, name))
   if (length(name) != 1L || is.na(name) || !nzchar(trimws(name))) {
     cli::cli_abort("{.arg name} must be a single non-empty table name.")
@@ -1367,9 +1305,6 @@ db_write_table <- function(
     cli::cli_abort("Cannot write empty data frame")
   }
 
-  if (inherits(name, "AsIs")) {
-    name <- as.character(name)
-  }
   if (row.names) {
     # Preserve the column names used by the two existing DBI methods.
     row_column <- if (inherits(name, "Id")) "row_names" else ".row_names"
@@ -1434,9 +1369,8 @@ db_write_table <- function(
   invisible(TRUE)
 }
 
-#' Write a data frame to Databricks table
-#' @param conn A DatabricksConnection object
-#' @param name Table name (character, Id, or SQL)
+#' Write a data frame to a Databricks table
+#' @inheritParams dbExistsTable,DatabricksConnection,character-method
 #' @param value Data frame to write. Inline writes store multi-column
 #'   matrices and lists of vectors as `ARRAY`, and data frame columns and
 #'   named list records as `STRUCT`. Use `NULL` for a missing array and
@@ -1448,12 +1382,17 @@ db_write_table <- function(
 #'   With explicit `field.types`, this first loads a managed staging table
 #'   in the same schema and replaces the target with a `DEEP CLONE`. This
 #'   requires table creation privileges, clone support and extra storage.
-#'   The staging table is dropped on exit.
+#'   The staging table inherits schema access. Readers with inherited
+#'   privileges may see rows without the destination's filters or masks.
+#'   Cleanup runs on exit and warns with the table name if it fails.
 #' @param append If `TRUE`, append to existing table
-#' @param row.names If `TRUE`, preserve row names as a column
-#' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
+#' @param row.names If `TRUE`, store row names in `row_names` for a
+#'   [DBI::Id()] and `.row_names` for other names.
+#' @param temporary Use `FALSE`. The SQL Statement Execution API does not
+#'   support temporary tables.
 #' @inheritParams db_write_table_volume
-#' @param staging_volume Optional volume path for large dataset staging
+#' @param staging_volume Unity Catalog volume path for Parquet staging.
+#'   Defaults to the connection's volume. Required above 50,000 rows.
 #' @param show_progress If `TRUE`, show progress updates while writing.
 #'   Defaults to the connection's `show_progress` setting.
 #' @param ... Additional arguments.
@@ -1466,23 +1405,9 @@ setMethod(
   db_write_table
 )
 
-#' Write a data frame to Databricks table (Id method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as Id object
+#' Write a data frame to a Databricks table (Id method)
+#' @param name A [DBI::Id()] with the components of the table name.
 #' @inheritParams dbWriteTable,DatabricksConnection,character,data.frame-method
-#' @param overwrite If `TRUE`, replace the destination in one statement.
-#'   With explicit `field.types`, this first loads a managed staging table
-#'   in the same schema and replaces the target with a `DEEP CLONE`. This
-#'   requires table creation privileges, clone support and extra storage.
-#'   The staging table is dropped on exit.
-#' @param append If `TRUE`, append to existing table
-#' @param row.names If `TRUE`, preserve row names as a column
-#' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
-#' @inheritParams db_write_table_volume
-#' @param staging_volume Optional volume path for large dataset staging
-#' @param show_progress If `TRUE`, show progress updates while writing.
-#'   Defaults to the connection's `show_progress` setting.
-#' @param ... Additional arguments.
 #' @returns `TRUE` invisibly on success
 #' @family DBI table writes
 #' @export
@@ -1492,23 +1417,9 @@ setMethod(
   db_write_table
 )
 
-#' Write table to Databricks (AsIs name signature)
-#' @param conn DatabricksConnection object
-#' @param name Table name as AsIs object (from I())
+#' Write a data frame to a Databricks table (AsIs method)
+#' @param name A table name wrapped in `I()`.
 #' @inheritParams dbWriteTable,DatabricksConnection,character,data.frame-method
-#' @param overwrite If `TRUE`, replace the destination in one statement.
-#'   With explicit `field.types`, this first loads a managed staging table
-#'   in the same schema and replaces the target with a `DEEP CLONE`. This
-#'   requires table creation privileges, clone support and extra storage.
-#'   The staging table is dropped on exit.
-#' @param append If `TRUE`, append to existing table
-#' @param row.names If `TRUE`, preserve row names as a column
-#' @param temporary If `TRUE`, create temporary table (NOT SUPPORTED - will error)
-#' @inheritParams db_write_table_volume
-#' @param staging_volume Optional volume path for large dataset staging
-#' @param show_progress If `TRUE`, show progress updates while writing.
-#'   Defaults to the connection's `show_progress` setting.
-#' @param ... Additional arguments.
 #' @returns `TRUE` invisibly on success
 #' @family DBI table writes
 #' @export
@@ -1917,11 +1828,8 @@ db_append_table <- function(conn, name, value, ..., row.names = FALSE) {
 }
 
 #' Append rows to an existing Databricks table
-#' @param conn A DatabricksConnection object
-#' @param name Table name (character, Id, or SQL)
 #' @inheritParams dbWriteTable,DatabricksConnection,character,data.frame-method
-#' @param ... Additional arguments
-#' @param row.names If `TRUE`, preserve row names as a column
+#' @param ... Additional arguments passed to [DBI::dbWriteTable()].
 #' @returns `TRUE` invisibly on success
 #' @family DBI table writes
 #' @export
@@ -1932,11 +1840,8 @@ setMethod(
 )
 
 #' Append rows to an existing Databricks table (Id method)
-#' @param conn A DatabricksConnection object
-#' @param name Table name as Id object
-#' @inheritParams dbWriteTable,DatabricksConnection,character,data.frame-method
-#' @param ... Additional arguments
-#' @param row.names If `TRUE`, preserve row names as a column
+#' @param name A [DBI::Id()] with the components of the table name.
+#' @inheritParams dbAppendTable,DatabricksConnection,character,data.frame-method
 #' @returns `TRUE` invisibly on success
 #' @family DBI table writes
 #' @export

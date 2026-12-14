@@ -9,15 +9,16 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name as AsIs object (from I())}
+\item{name}{A table name wrapped in \code{I()}.}
 
 \item{fields}{Either a named character vector of types or a data frame}
 
 \item{...}{Additional arguments (ignored)}
 
-\item{row.names}{Ignored (included for DBI compatibility)}
+\item{row.names}{Ignored. Included for DBI compatibility.}
 
-\item{temporary}{If \code{TRUE}, create temporary table (NOT SUPPORTED - will error)}
+\item{temporary}{Use \code{FALSE}. The SQL Statement Execution API does not
+support temporary tables.}
 }
 \value{
 \code{TRUE} invisibly on success
@@ -25,3 +26,18 @@
 \description{
 Create an empty Databricks table (AsIs method)
 }
+\seealso{
+Other DBI table writes:
+\code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbCreateTable,DatabricksConnection,Id-method}},
+\code{\link{dbCreateTable,DatabricksConnection,character-method}},
+\code{\link{dbDataType,DatabricksConnection-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,Id-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,character-method}},
+\code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}
+}
+\concept{DBI table writes}

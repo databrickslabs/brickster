@@ -9,7 +9,7 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name as AsIs object (from I())}
+\item{name}{A table name wrapped in \code{I()}.}
 
 \item{...}{Additional arguments (ignored)}
 }
@@ -19,3 +19,18 @@
 \description{
 Remove a Databricks table (AsIs method)
 }
+\seealso{
+Other DBI table writes:
+\code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbCreateTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbCreateTable,DatabricksConnection,Id-method}},
+\code{\link{dbCreateTable,DatabricksConnection,character-method}},
+\code{\link{dbDataType,DatabricksConnection-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,Id-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,character-method}},
+\code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}
+}
+\concept{DBI table writes}

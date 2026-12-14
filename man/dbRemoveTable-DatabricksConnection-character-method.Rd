@@ -9,7 +9,9 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name to remove}
+\item{name}{A table name, \code{schema.table} or \code{catalog.schema.table}.
+Use \code{\link[DBI:Id]{DBI::Id()}} for literal dots in a component or \code{\link[DBI:SQL]{DBI::SQL()}} for
+an already quoted table name.}
 
 \item{...}{Additional arguments (ignored)}
 }
@@ -19,3 +21,18 @@
 \description{
 Remove a Databricks table
 }
+\seealso{
+Other DBI table writes:
+\code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbCreateTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbCreateTable,DatabricksConnection,Id-method}},
+\code{\link{dbCreateTable,DatabricksConnection,character-method}},
+\code{\link{dbDataType,DatabricksConnection-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,Id-method}},
+\code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}
+}
+\concept{DBI table writes}

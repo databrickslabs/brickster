@@ -9,8 +9,9 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name to check. Use \code{schema.table}, \code{catalog.schema.table}
-or \code{\link[DBI:Id]{DBI::Id()}} for a qualified table name.}
+\item{name}{A table name, \code{schema.table} or \code{catalog.schema.table}.
+Use \code{\link[DBI:Id]{DBI::Id()}} for literal dots in a component or \code{\link[DBI:SQL]{DBI::SQL()}} for
+an already quoted table name.}
 
 \item{...}{Additional arguments (ignored)}
 }
@@ -21,3 +22,13 @@ missing table or view. Other errors, including permission failures, propagate.
 \description{
 Check if table exists in Databricks
 }
+\seealso{
+Other DBI table metadata:
+\code{\link{dbExistsTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbExistsTable,DatabricksConnection,Id-method}},
+\code{\link{dbListFields,DatabricksConnection,AsIs-method}},
+\code{\link{dbListFields,DatabricksConnection,Id-method}},
+\code{\link{dbListFields,DatabricksConnection,character-method}},
+\code{\link{dbListTables,DatabricksConnection-method}}
+}
+\concept{DBI table metadata}

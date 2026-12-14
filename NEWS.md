@@ -1,5 +1,7 @@
 # brickster (development version)
 
+-   `dbListTables()` quotes catalog and schema names separately, so names containing hyphens work.
+-   `dbListFields()` uses the same zero-row inline query for `DBI::Id()` as for character table names.
 -   `db_sql_query()` and DBI methods that wait for SQL completion accept `poll_timeout` in seconds. The default remains unlimited. A timeout stops local polling and reports the statement ID.
 -   `db_context_command_run()` requires exactly one of `command` and `command_file`.
 -   `db_context_command_run_and_wait()` parses Python results with the default or explicit language and waits for cancellation to finish.
