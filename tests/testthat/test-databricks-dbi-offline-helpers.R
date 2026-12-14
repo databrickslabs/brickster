@@ -1145,6 +1145,8 @@ test_that("dbExecute reads DML summaries without downloading ordinary query resu
     "-- INSERT INTO t\n SELECT 5 AS num_affected_rows",
     "/* job /* nested */ UPDATE */ SELECT 5 AS num_affected_rows",
     "WITH src AS (SELECT ') INSERT' AS s) SELECT 5 AS num_affected_rows FROM src",
+    "WITH q AS (SELECT 5 AS `) DELETE`) SELECT `) DELETE` AS num_affected_rows FROM q",
+    "-- a comment\rSELECT 5 AS num_affected_rows",
     "WITH one(x) AS (SELECT 5), two AS (SELECT * FROM one) SELECT x AS num_affected_rows FROM two"
   )
   purrr::walk(queries, \(sql) expect_equal(dbExecute(con, sql), 1))

@@ -356,7 +356,6 @@ setMethod(
   }
 )
 
-# Read-only enforcement
 #' Send statement to Databricks
 #' @details Waits for completion and raises SQL errors before returning.
 #'   Use [DBI::dbGetRowsAffected()] for the warehouse's affected row count.
@@ -386,27 +385,56 @@ setMethod(
   }
 )
 
-# A query may itself return a column named num_affected_rows. Only inspect
-# the SQL when the warehouse returned a possible one-row DML summary.
-db_statement_is_dml <- function(statement) {
-  if (grepl("^\\s*(--|/\\*|WITH\\b)", statement, ignore.case = TRUE)) {
-    # Ignore quoted text and comments (including nested block comments).
-    ignored <- paste(
-      r"(--[^\r\n]*)",
-      r"((?<block>/\*(?:[^*/]++|/(?!\*)|\*(?!/)|(?&block))*\*/))",
-      r"{'(?:''|\\.|[^'\\]++)*'|"(?:""|\\.|[^"\\]++)*"|`(?:``|[^`]++)*`}",
-      sep = "|"
-    )
-    statement <- gsub(ignored, " ", statement, perl = TRUE)
-    if (grepl("^\\s*WITH\\b", statement, ignore.case = TRUE)) {
-      # Find the verb after the CTEs, skipping column lists and subqueries.
-      tokens <- regmatches(statement, gregexpr("[(),]|[[:alnum:]_]+", statement))[[1L]]
-      depth <- cumsum(tokens == "(") - cumsum(tokens == ")")
-      after <- toupper(tokens[which(depth == 0L & tokens == ")") + 1L])
-      statement <- after[!after %in% c(",", "(", "AS", "MAX")][1L]
+# A SELECT can have exactly the same response as an UPDATE, including a
+# column named num_affected_rows. Usually the first word is all we need.
+db_statement_command <- function(statement) {
+  leading <- regmatches(statement, regexpr("^\\s*([[:alpha:]]+|--|/[*])", statement))
+  if (!length(leading)) return("")
+  word <- toupper(trimws(leading))
+  if (!word %in% c("WITH", "--", "/*")) return(word)
+
+  patterns <- c(
+    "--", "/[*]", "[*]/", # comment delimiters
+    r"(\\.)",             # escaped character
+    "[[:alnum:]_]+",      # word
+    "[^ \t]"              # punctuation and line breaks
+  )
+  statement <- gsub("\r", "\n", statement, fixed = TRUE)
+  tokens <- regmatches(statement, gregexpr(paste(patterns, collapse = "|"), statement))[[1L]]
+  command <- purrr::reduce(
+    tokens, db_statement_read_token,
+    .init = list(comments = 0L, skip_until = "", parens = 0L, expect_command = TRUE)
+  )
+  if (is.character(command)) command else ""
+}
+
+db_statement_read_token <- function(state, token) {
+  if (state$comments > 0L) {
+    if (token == "/*") state$comments <- state$comments + 1L
+    if (token == "*/") state$comments <- state$comments - 1L
+  } else if (nzchar(state$skip_until)) {
+    if (token == state$skip_until) state$skip_until <- ""
+  } else if (token == "/*") {
+    state$comments <- 1L
+  } else if (token == "--") {
+    state$skip_until <- "\n"
+  } else if (token %in% c("'", '"', "`")) {
+    state$skip_until <- token
+  } else if (token == "(") {
+    state$parens <- state$parens + 1L
+  } else if (token == ")") {
+    state$parens <- state$parens - 1L
+    state$expect_command <- TRUE
+  } else if (state$parens == 0L && token != "\n") {
+    # After a closing parenthesis, a comma starts another CTE and
+    # AS or MAX RECURSION LEVEL can follow a CTE's column list.
+    word <- toupper(token)
+    if (state$expect_command && !word %in% c("WITH", ",", "AS", "MAX")) {
+      return(rlang::done(word))
     }
+    state$expect_command <- FALSE
   }
-  grepl("^\\s*(INSERT|UPDATE|DELETE|MERGE|COPY)\\b", statement, ignore.case = TRUE)
+  state
 }
 
 # DML returns a single summary row, even for a multi-row change.
@@ -416,7 +444,10 @@ db_statement_rows_affected <- function(conn, status, statement, default = -1) {
   if (n != 1) return(default)
   columns <- purrr::map_chr(status$manifest$schema$columns, "name")
   index <- match("num_affected_rows", columns)
-  if (is.na(index) || !db_statement_is_dml(statement)) return(default)
+  if (is.na(index)) return(default)
+  if (!db_statement_command(statement) %in% c("INSERT", "UPDATE", "DELETE", "MERGE", "COPY")) {
+    return(default)
+  }
   if (identical(status$manifest$format, "ARROW_STREAM")) {
     # A leading comment or CTE can put a DML summary on the external path.
     # The change has already committed, so a download failure must not
