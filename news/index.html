@@ -48,6 +48,10 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
 <ul><li>
+<code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable()</a></code> and <code><a href="https://dbi.r-dbi.org/reference/dbAppendTable.html" class="external-link">dbAppendTable()</a></code> now write arrays and structs inline, preserving nested values within each row.</li>
+<li>
+<code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable()</a></code> and <code><a href="https://dbi.r-dbi.org/reference/dbAppendTable.html" class="external-link">dbAppendTable()</a></code> format inline SQL by column in bounded batches, reducing local processing time while still sending a single statement for all rows.</li>
+<li>
 <code>dbWriteTable(overwrite = TRUE)</code> protects the original table when loading fails. Inferred schemas use one replacement query. Explicit <code>field.types</code> require a staging table in the destination schema and support for <code>DEEP CLONE</code>.</li>
 <li>
 <code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable()</a></code> validates <code>field.types</code> before staging data and prepares inline values before creating a table.</li>

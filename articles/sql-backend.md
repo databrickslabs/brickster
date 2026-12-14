@@ -210,6 +210,31 @@ dbWriteTable(
 )
 ```
 
+### Writing nested columns
+
+Inline writes keep each input row together. A multi-column matrix
+becomes one `ARRAY` per row. A data frame column or a list of named
+records becomes a `STRUCT`. A list of data frames becomes an `ARRAY` of
+`STRUCT` values.
+
+``` r
+
+orders <- data.frame(id = 1:3)
+orders$items <- list(c(3L, 5L), integer(), NULL)
+orders$delivery <- data.frame(days = 1:3, tracked = c(TRUE, FALSE, TRUE))
+dbWriteTable(con, "orders", orders)
+```
+
+The three `items` values are an array with two elements, an empty array
+and SQL `NULL`. A list containing only scalar values still stores
+strings. To create single-element arrays in that case, set
+`field.types = c(items = "ARRAY<INT>")`. Lists of raw vectors remain
+`BINARY`. The elements of an array must have compatible types.
+
+On append, brickster uses the destination schema to identify
+single-element arrays and puts struct fields in the destination’s order.
+A missing field becomes `NULL`. An unknown field stops the write.
+
 ## `{dbplyr}` Backend
 
 ### Reading Data

@@ -2,6 +2,16 @@
 
 ## brickster (development version)
 
+- [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)
+  and
+  [`dbAppendTable()`](https://dbi.r-dbi.org/reference/dbAppendTable.html)
+  now write arrays and structs inline, preserving nested values within
+  each row.
+- [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)
+  and
+  [`dbAppendTable()`](https://dbi.r-dbi.org/reference/dbAppendTable.html)
+  format inline SQL by column in bounded batches, reducing local
+  processing time while still sending a single statement for all rows.
 - `dbWriteTable(overwrite = TRUE)` protects the original table when
   loading fails. Inferred schemas use one replacement query. Explicit
   `field.types` require a staging table in the destination schema and

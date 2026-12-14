@@ -65,7 +65,10 @@
 
 
 <dt id="arg-obj">obj<a class="anchor" aria-label="anchor" href="#arg-obj"></a></dt>
-<dd><p>R object(s) to get SQL types for</p></dd>
+<dd><p>A data frame or list of R columns. Multi-column matrices and
+lists of vectors map to <code>ARRAY</code>. Data frame columns and named records
+map to <code>STRUCT</code>. Lists of raw vectors map to <code>BINARY</code>. Plain lists of
+scalar values keep their existing <code>STRING</code> mapping.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -75,6 +78,15 @@
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Character vector of SQL type names</p>
+    </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p>Other DBI table writes:
+<code><a href="dbAppendTable-DatabricksConnection-Id-data.frame-method.html">dbAppendTable,DatabricksConnection,Id,data.frame-method</a></code>,
+<code><a href="dbAppendTable-DatabricksConnection-character-data.frame-method.html">dbAppendTable,DatabricksConnection,character,data.frame-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-AsIs-data.frame-method.html">dbWriteTable,DatabricksConnection,AsIs,data.frame-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-Id-data.frame-method.html">dbWriteTable,DatabricksConnection,Id,data.frame-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-character-data.frame-method.html">dbWriteTable,DatabricksConnection,character,data.frame-method</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

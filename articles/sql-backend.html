@@ -297,6 +297,29 @@ you have permission to write files.</p>
 <span>  show_progress <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
+<div class="section level3">
+<h3 id="writing-nested-columns">Writing nested columns<a class="anchor" aria-label="anchor" href="#writing-nested-columns"></a>
+</h3>
+<p>Inline writes keep each input row together. A multi-column matrix
+becomes one <code>ARRAY</code> per row. A data frame column or a list of
+named records becomes a <code>STRUCT</code>. A list of data frames
+becomes an <code>ARRAY</code> of <code>STRUCT</code> values.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">orders</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span></span>
+<span><span class="va">orders</span><span class="op">$</span><span class="va">items</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3L</span>, <span class="fl">5L</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="op">)</span>, <span class="cn">NULL</span><span class="op">)</span></span>
+<span><span class="va">orders</span><span class="op">$</span><span class="va">delivery</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>days <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, tracked <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="cn">FALSE</span>, <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable</a></span><span class="op">(</span><span class="va">con</span>, <span class="st">"orders"</span>, <span class="va">orders</span><span class="op">)</span></span></code></pre></div>
+<p>The three <code>items</code> values are an array with two elements,
+an empty array and SQL <code>NULL</code>. A list containing only scalar
+values still stores strings. To create single-element arrays in that
+case, set <code>field.types = c(items = "ARRAY&lt;INT&gt;")</code>.
+Lists of raw vectors remain <code>BINARY</code>. The elements of an
+array must have compatible types.</p>
+<p>On append, brickster uses the destination schema to identify
+single-element arrays and puts struct fields in the destination’s order.
+A missing field becomes <code>NULL</code>. An unknown field stops the
+write.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="dbplyr-backend">
@@ -308,14 +331,14 @@ you have permission to write files.</p>
 <p>As in the <a href="https://dbi.r-dbi.org" class="external-link">DBI</a> backend tables can be referenced either
 via <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">Id()</a></code>, <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code>, or using the name as-is in
 <code><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl()</a></code>:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Connect to existing tables</span></span>
 <span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl</a></span><span class="op">(</span><span class="va">con</span>, <span class="st">"samples.nyctaxi.trips"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl</a></span><span class="op">(</span><span class="va">con</span>, <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="st">"samples.nyctaxi.trips"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl</a></span><span class="op">(</span><span class="va">con</span>, <span class="fu"><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">Id</a></span><span class="op">(</span><span class="st">"samples"</span>, <span class="st">"nyctaxi"</span>, <span class="st">"trips"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl</a></span><span class="op">(</span><span class="va">con</span>, <span class="fu"><a href="https://dbplyr.tidyverse.org/reference/in_schema.html" class="external-link">in_catalog</a></span><span class="op">(</span><span class="st">"samples"</span>, <span class="st">"nyctaxi"</span>, <span class="st">"trips"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Chain dplyr operations - they execute remotely on Databricks:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Filter and select (translated to SQL)</span></span>
 <span><span class="va">long_trips</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl</a></span><span class="op">(</span><span class="va">con</span>, <span class="st">"samples.nyctaxi.trips"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">trip_distance</span> <span class="op">&gt;</span> <span class="fl">10</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -334,7 +357,7 @@ via <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link
 <p>As a general reminder, call <code><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect()</a></code> at the latest
 point possible in your analysis to take reduce the required computation
 locally.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Customer summary statistics</span></span>
 <span><span class="va">trips_summary</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl</a></span><span class="op">(</span><span class="va">con</span>, <span class="st">"samples.nyctaxi.trips"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">pickup_zip</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
@@ -360,7 +383,7 @@ locally.</p>
 makes functions like <code>copy_to</code> only usable when specifying
 <code>temporary</code> as <code>FALSE</code> which will use
 <code>dbWriteTable</code> to create a table.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">iris_remote</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/copy_to.html" class="external-link">copy_to</a></span><span class="op">(</span></span>
 <span>  <span class="va">con</span>,</span>
 <span>  <span class="va">iris</span>,</span>

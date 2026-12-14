@@ -69,7 +69,13 @@
 
 
 <dt id="arg-value">value<a class="anchor" aria-label="anchor" href="#arg-value"></a></dt>
-<dd><p>Data frame to append</p></dd>
+<dd><p>Data frame to write. Inline writes store multi-column
+matrices and lists of vectors as <code>ARRAY</code>, and data frame columns and
+named list records as <code>STRUCT</code>. Use <code>NULL</code> for a missing array and
+a typed empty vector such as <code><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer()</a></code> for an empty array. Lists of
+scalars remain strings and lists of raw vectors remain binary. For
+all-singleton arrays, declare the column in <code>field.types</code> when creating
+the table. Appends use the destination schema to order struct fields.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -83,6 +89,15 @@
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>TRUE</code> invisibly on success</p>
+    </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p>Other DBI table writes:
+<code><a href="dbAppendTable-DatabricksConnection-Id-data.frame-method.html">dbAppendTable,DatabricksConnection,Id,data.frame-method</a></code>,
+<code><a href="dbDataType-DatabricksConnection-method.html">dbDataType,DatabricksConnection-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-AsIs-data.frame-method.html">dbWriteTable,DatabricksConnection,AsIs,data.frame-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-Id-data.frame-method.html">dbWriteTable,DatabricksConnection,Id,data.frame-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-character-data.frame-method.html">dbWriteTable,DatabricksConnection,character,data.frame-method</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

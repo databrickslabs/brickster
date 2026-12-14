@@ -33,7 +33,14 @@ dbWriteTable(
 
 - value:
 
-  Data frame to write
+  Data frame to write. Inline writes store multi-column matrices and
+  lists of vectors as `ARRAY`, and data frame columns and named list
+  records as `STRUCT`. Use `NULL` for a missing array and a typed empty
+  vector such as [`integer()`](https://rdrr.io/r/base/integer.html) for
+  an empty array. Lists of scalars remain strings and lists of raw
+  vectors remain binary. For all-singleton arrays, declare the column in
+  `field.types` when creating the table. Appends use the destination
+  schema to order struct fields.
 
 - overwrite:
 
@@ -80,3 +87,12 @@ dbWriteTable(
 ## Value
 
 `TRUE` invisibly on success
+
+## See also
+
+Other DBI table writes:
+[`dbAppendTable,DatabricksConnection,Id,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbAppendTable-DatabricksConnection-Id-data.frame-method.md),
+[`dbAppendTable,DatabricksConnection,character,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbAppendTable-DatabricksConnection-character-data.frame-method.md),
+[`dbDataType,DatabricksConnection-method`](https://databrickslabs.github.io/brickster/reference/dbDataType-DatabricksConnection-method.md),
+[`dbWriteTable,DatabricksConnection,AsIs,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-AsIs-data.frame-method.md),
+[`dbWriteTable,DatabricksConnection,character,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-character-data.frame-method.md)
