@@ -15,10 +15,9 @@ db_volume_write(
 )
 }
 \arguments{
-\item{path}{Absolute path of the file in the Files API, omitting the initial
-slash.}
+\item{path}{Absolute path in a Unity Catalog volume, starting with \verb{/Volumes/}.}
 
-\item{file}{Path to a file on local system, takes precedent over \code{path}.}
+\item{file}{Path to the local file to upload to \code{path}.}
 
 \item{overwrite}{Flag (Default: \code{FALSE}) that specifies whether to overwrite
 existing files.}
@@ -33,7 +32,9 @@ existing files.}
 \item{progress}{If \code{TRUE}, show progress bar for file operations (default: \code{TRUE} for uploads/downloads, \code{FALSE} for other operations)}
 }
 \value{
-If \code{perform_request = TRUE}, returns endpoint-specific API output. If \code{FALSE}, returns an \code{httr2_request}.
+\code{TRUE} for a successful HTTP 204 response or \code{FALSE} for a
+different successful response. HTTP errors propagate. If
+\code{perform_request = FALSE}, returns an \code{httr2_request}.
 }
 \description{
 Upload a file to volume filesystem.
@@ -42,7 +43,7 @@ Upload a file to volume filesystem.
 Uploads a file of up to 5 GiB.
 }
 \seealso{
-Other Volumes FileSystem API: 
+Other Volumes FileSystem API:
 \code{\link{db_volume_delete}()},
 \code{\link{db_volume_dir_create}()},
 \code{\link{db_volume_dir_delete}()},

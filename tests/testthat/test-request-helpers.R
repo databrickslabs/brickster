@@ -107,6 +107,12 @@ test_that("request error body handles non-JSON Databricks errors", {
   expect_identical(db_req_error_body(empty_resp), "Gateway Timeout")
 })
 
+test_that("invalid or incomplete JSON does not obscure the HTTP error", {
+  expect_identical(db_req_error_body(local_error_response("", status = 504)), "Gateway Timeout")
+  expect_identical(db_req_error_body(local_error_response("Proxy unavailable")), "Proxy unavailable")
+  expect_identical(db_req_error_body(local_error_response('{"message":"Try again"}')), "Try again")
+})
+
 test_that("request helpers - m2m auth flow", {
   local_clear_auth_env()
 

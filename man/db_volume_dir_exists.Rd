@@ -12,8 +12,7 @@ db_volume_dir_exists(
 )
 }
 \arguments{
-\item{path}{Absolute path of the file in the Files API, omitting the initial
-slash.}
+\item{path}{Absolute path in a Unity Catalog volume, starting with \verb{/Volumes/}.}
 
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
@@ -31,7 +30,7 @@ are propagated. If \code{perform_request = FALSE}, returns an \code{httr2_reques
 Volume FileSystem Check Directory Exists
 }
 \seealso{
-Other Volumes FileSystem API: 
+Other Volumes FileSystem API:
 \code{\link{db_volume_delete}()},
 \code{\link{db_volume_dir_create}()},
 \code{\link{db_volume_dir_delete}()},

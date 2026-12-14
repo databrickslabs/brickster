@@ -2,17 +2,17 @@
 #'
 #' Return the contents of a file within a volume (up to 5GiB).
 #'
-#' @param path Absolute path of the file in the Files API, omitting the initial
-#' slash.
+#' @param path Absolute path in a Unity Catalog volume, starting with `/Volumes/`.
 #' @param destination Path to write downloaded file to.
 #' @param progress If `TRUE`, show progress bar for file operations (default: `TRUE` for uploads/downloads, `FALSE` for other operations)
-#' @inheritParams db_dbfs_create
+#' @inheritParams auth_params
 #' @inheritParams db_sql_warehouse_create
 #'
 #' @family Volumes FileSystem API
 #'
 #' @export
-#' @returns If `perform_request = TRUE`, returns endpoint-specific API output. If `FALSE`, returns an `httr2_request`.
+#' @returns The `destination` path after a successful download. If
+#'   `perform_request = FALSE`, returns an `httr2_request`.
 db_volume_read <- function(
   path,
   destination,
@@ -42,7 +42,9 @@ db_volume_read <- function(
 #' @family Volumes FileSystem API
 #'
 #' @export
-#' @returns If `perform_request = TRUE`, returns endpoint-specific API output. If `FALSE`, returns an `httr2_request`.
+#' @returns `TRUE` for a successful HTTP 204 response or `FALSE` for a
+#'   different successful response. HTTP errors propagate. If
+#'   `perform_request = FALSE`, returns an `httr2_request`.
 db_volume_delete <- function(
   path,
   host = db_host(),
@@ -112,40 +114,25 @@ db_volume_list <- function(
 }
 
 db_volume_list_all_contents <- function(path, host, token) {
-  pages <- list()
-  page_token <- NULL
-  seen_tokens <- character()
-
-  repeat {
-    page <- tryCatch(
-      db_volume_list(path, host = host, token = token, page_token = page_token),
-      error = function(e) cli::cli_abort(
-        "Unable to list all contents of {.path {path}}.",
-        parent = e,
-        class = "brickster_volume_listing_error"
-      )
-    )
-    pages[[length(pages) + 1L]] <- page$contents %||% list()
-    page_token <- page$next_page_token
-    if (is.null(page_token) || !nzchar(page_token)) break
-    if (page_token %in% seen_tokens) {
-      cli::cli_abort(
-        "Directory listing returned a repeated page token for {.path {path}}.",
-        class = "brickster_volume_listing_error"
-      )
-    }
-    seen_tokens <- c(seen_tokens, page_token)
+  list_page <- function(page_token) {
+    page <- db_volume_list(path, host = host, token = token, page_token = page_token)
+    list(contents = page$contents, next_page_token = page$next_page_token)
   }
-
-  purrr::list_flatten(pages)
+  tryCatch(
+    db_list_all_pages(list_page),
+    error = function(e) cli::cli_abort(
+      "Unable to list all contents of {.path {path}}.",
+      parent = e,
+      class = "brickster_volume_listing_error"
+    )
+  )
 }
-
 
 #' Volume FileSystem Write
 #'
 #' Upload a file to volume filesystem.
 #'
-#' @param file Path to a file on local system, takes precedent over `path`.
+#' @param file Path to the local file to upload to `path`.
 #' @param overwrite Flag (Default: `FALSE`) that specifies whether to overwrite
 #' existing files.
 #' @inheritParams db_volume_read
@@ -157,7 +144,9 @@ db_volume_list_all_contents <- function(path, host, token) {
 #' @family Volumes FileSystem API
 #'
 #' @export
-#' @returns If `perform_request = TRUE`, returns endpoint-specific API output. If `FALSE`, returns an `httr2_request`.
+#' @returns `TRUE` for a successful HTTP 204 response or `FALSE` for a
+#'   different successful response. HTTP errors propagate. If
+#'   `perform_request = FALSE`, returns an `httr2_request`.
 db_volume_write <- function(
   path,
   file = NULL,
@@ -192,7 +181,6 @@ db_volume_write <- function(
 #'
 #' @inheritParams db_volume_read
 #' @inheritParams auth_params
-#' @inheritParams db_dbfs_create
 #' @inheritParams db_sql_warehouse_create
 #'
 #' @family Volumes FileSystem API
@@ -227,7 +215,9 @@ db_volume_file_exists <- function(
 #' @family Volumes FileSystem API
 #'
 #' @export
-#' @returns If `perform_request = TRUE`, returns endpoint-specific API output. If `FALSE`, returns an `httr2_request`.
+#' @returns `TRUE` for a successful HTTP 204 response or `FALSE` for a
+#'   different successful response. HTTP errors propagate. If
+#'   `perform_request = FALSE`, returns an `httr2_request`.
 db_volume_dir_create <- function(
   path,
   host = db_host(),
@@ -249,8 +239,8 @@ db_volume_dir_create <- function(
 #'
 #' @param recursive If `TRUE`, recursively delete directory contents (default: `FALSE`)
 #'   after listing every page of each directory. Listing failures stop traversal
-#'   before deleting that directory's contents; earlier directories may already
-#'   have been processed.
+#'   before deleting that directory's contents. A failed child deletion stops
+#'   traversal before the parent is deleted. Earlier deletions are not rolled back.
 #' @param verbose If `TRUE`, announce each file/directory deletion (default: `FALSE`)
 #' @inheritParams auth_params
 #' @inheritParams db_volume_read
@@ -259,9 +249,11 @@ db_volume_dir_create <- function(
 #' @family Volumes FileSystem API
 #'
 #' @export
-#' @returns If `perform_request = TRUE`, returns a logical success flag.
-#' If `FALSE`, returns an `httr2_request` to delete only the directory itself.
-#' Directory contents are not listed or deleted, even when `recursive = TRUE`.
+#' @returns If `perform_request = TRUE`, returns `TRUE` for HTTP 204 or `FALSE` for
+#'   a different successful response. HTTP errors and failed child deletions
+#'   stop the operation.
+#'   If `FALSE`, returns an `httr2_request` to delete only the directory itself.
+#'   Directory contents are not listed or deleted, even when `recursive = TRUE`.
 db_volume_dir_delete <- function(
   path,
   recursive = FALSE,
@@ -303,39 +295,26 @@ db_volume_recursive_delete_contents <- function(
   token,
   verbose = FALSE
 ) {
-  tryCatch(
-    {
-      # List directory contents
-      contents <- db_volume_list_all_contents(path, host = host, token = token)
-
-      if (!is.null(contents) && length(contents) > 0) {
-        # Delete all files and subdirectories
-        for (item in contents) {
-          item_path <- fs::path(path, item$name)
-
-          if (isTRUE(item$is_directory)) {
-            # Recursively delete subdirectory and all its contents
-            db_volume_dir_delete(
-              item_path,
-              recursive = TRUE,
-              verbose = verbose,
-              host = host,
-              token = token
-            )
-          } else {
-            # Delete file
-            if (verbose) {
-              cli::cli_inform("Deleting file: {.path {item_path}}")
-            }
-            db_volume_delete(item_path, host = host, token = token)
-          }
-        }
+  contents <- db_volume_list_all_contents(path, host = host, token = token)
+  purrr::walk(contents, function(item) {
+    item_path <- fs::path(path, item$name)
+    deleted <- if (isTRUE(item$is_directory)) {
+      db_volume_dir_delete(
+        item_path, recursive = TRUE, verbose = verbose, host = host, token = token
+      )
+    } else {
+      if (verbose) {
+        cli::cli_inform("Deleting file {.path {item_path}}")
       }
-    },
-    error = function(e) {
-      if (inherits(e, "brickster_volume_listing_error")) stop(e)
+      db_volume_delete(item_path, host = host, token = token)
     }
-  )
+    if (!isTRUE(deleted)) {
+      cli::cli_abort(c(
+        "Could not delete {.path {item_path}}.",
+        "i" = "Check the path and permissions before retrying."
+      ))
+    }
+  })
 }
 
 
@@ -408,56 +387,28 @@ db_volume_action <- function(
       httr2::req_url_query(overwrite = ifelse(overwrite, "true", "false"))
   }
 
-  if (type == "files" && action %in% c("GET", "PUT")) {
-    if (action == "PUT") {
-      req <- httr2::req_body_file(req, file)
-    }
-
-    # show progress when uploading and downloading files
-    if (progress) {
-      # Use httr2 progress with custom formatting
-      req <- req |>
-        httr2::req_progress(
-          type = ifelse(action == "GET", "down", "up")
-        )
-    }
-  } else if (type == "files" && action == "PUT") {
-    # Add body file even without progress
+  if (type == "files" && action == "PUT") {
     req <- httr2::req_body_file(req, file)
   }
-
-  if (perform_request) {
-    resp <- req |>
-      httr2::req_error(is_error = function(resp) {
-        httr2::resp_status(resp) == 500
-      }) |>
-      httr2::req_perform(path = destination)
-
-    if (action == "HEAD" && httr2::resp_status(resp) == 404L) {
-      return(FALSE)
-    }
-
-    httr2::resp_check_status(resp)
-
-    if (action == "HEAD") {
-      return(httr2::resp_status(resp) == 200)
-    }
-
-    if (action %in% c("PUT", "DELETE")) {
-      return(httr2::resp_status(resp) == 204)
-    }
-
-    # GET on files is used for downloading - useful to return location
-    if (action == "GET") {
-      if (type == "directories") {
-        return(httr2::resp_body_json(resp))
-      } else {
-        return(destination)
-      }
-    }
-  } else {
-    req
+  if (progress && type == "files" && action %in% c("GET", "PUT")) {
+    req <- httr2::req_progress(req, type = if (action == "GET") "down" else "up")
   }
+
+  if (!perform_request) {
+    return(req)
+  }
+  if (action == "HEAD") {
+    return(tryCatch(
+      httr2::resp_status(db_perform_response(req)) == 200L,
+      httr2_http_404 = function(e) FALSE
+    ))
+  }
+  if (action == "GET" && type == "directories") {
+    return(db_perform_request(req))
+  }
+
+  resp <- db_perform_response(req, path = destination)
+  if (action == "GET") destination else httr2::resp_status(resp) == 204L
 }
 
 #' Upload Directory to Volume in Parallel
@@ -653,31 +604,14 @@ db_volume_list_files_recursive <- function(
 ) {
   contents <- db_volume_list_all_contents(path = path, host = host, token = token)
 
-  if (is.null(contents) || length(contents) == 0) {
-    return(character(0))
-  }
-
-  files <- character(0)
-
-  for (item in contents) {
+  purrr::map(contents, function(item) {
     item_path <- fs::path(path, item$name)
-
-    if (isTRUE(item$is_directory)) {
-      if (recurse) {
-        files <- c(
-          files,
-          db_volume_list_files_recursive(
-            path = item_path,
-            recurse = recurse,
-            host = host,
-            token = token
-          )
-        )
-      }
-    } else {
-      files <- c(files, item_path)
+    if (!isTRUE(item$is_directory)) {
+      return(as.character(item_path))
     }
-  }
-
-  files
+    if (recurse) {
+      db_volume_list_files_recursive(item_path, host = host, token = token)
+    }
+  }) |>
+    purrr::list_c(ptype = character())
 }

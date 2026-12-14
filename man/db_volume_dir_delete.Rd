@@ -14,13 +14,12 @@ db_volume_dir_delete(
 )
 }
 \arguments{
-\item{path}{Absolute path of the file in the Files API, omitting the initial
-slash.}
+\item{path}{Absolute path in a Unity Catalog volume, starting with \verb{/Volumes/}.}
 
 \item{recursive}{If \code{TRUE}, recursively delete directory contents (default: \code{FALSE})
 after listing every page of each directory. Listing failures stop traversal
-before deleting that directory's contents; earlier directories may already
-have been processed.}
+before deleting that directory's contents. A failed child deletion stops
+traversal before the parent is deleted. Earlier deletions are not rolled back.}
 
 \item{verbose}{If \code{TRUE}, announce each file/directory deletion (default: \code{FALSE})}
 
@@ -32,7 +31,9 @@ have been processed.}
 \code{FALSE} the httr2 request is returned \emph{without} being performed.}
 }
 \value{
-If \code{perform_request = TRUE}, returns a logical success flag.
+If \code{perform_request = TRUE}, returns \code{TRUE} for HTTP 204 or \code{FALSE} for
+a different successful response. HTTP errors and failed child deletions
+stop the operation.
 If \code{FALSE}, returns an \code{httr2_request} to delete only the directory itself.
 Directory contents are not listed or deleted, even when \code{recursive = TRUE}.
 }
@@ -40,7 +41,7 @@ Directory contents are not listed or deleted, even when \code{recursive = TRUE}.
 Volume FileSystem Delete Directory
 }
 \seealso{
-Other Volumes FileSystem API: 
+Other Volumes FileSystem API:
 \code{\link{db_volume_delete}()},
 \code{\link{db_volume_dir_create}()},
 \code{\link{db_volume_dir_exists}()},
