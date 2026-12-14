@@ -1,5 +1,8 @@
 # brickster (development version)
 
+-   brickster now requires dbplyr 2.5.1 or later. To upgrade, run `install.packages("dbplyr")`.
+-   dbplyr saves, table analysis and persistent `copy_to()` calls now agree with DBI on qualified names.
+-   Generating temporary view names no longer changes R's random number sequence.
 -   Repeated `dbFetch()` calls resume at the next unread row. `dbGetRowCount()` tracks fetched rows and `dbClearResult()` releases buffered data.
 -   `dbHasCompleted()` reports when all rows have been read. Use `db_sql_exec_status()` to check warehouse execution separately.
 -   `dbGetQuery(n = ...)` and dbplyr collection limit the rows requested from the warehouse. `dbColumnInfo()` returns metadata without consuming rows.

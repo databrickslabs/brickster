@@ -19,3 +19,13 @@ SQL statement for table analysis
 \description{
 Handle table analysis for Databricks
 }
+\seealso{
+Other dbplyr methods:
+\code{\link{copy_to.DatabricksConnection}()},
+\code{\link{db_collect.DatabricksConnection}()},
+\code{\link{dbplyr_edition.DatabricksConnection}()},
+\code{\link{sql_query_fields.DatabricksConnection}()},
+\code{\link{sql_query_save.DatabricksConnection}()},
+\code{\link{sql_translation.DatabricksConnection}()}
+}
+\concept{dbplyr methods}

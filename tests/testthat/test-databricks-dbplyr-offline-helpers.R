@@ -61,19 +61,11 @@ test_that("sql_query_fields emits LIMIT 0 wrapper", {
 test_that("sql_query_save covers temporary and persistent branches", {
   con <- make_test_con()
 
-  temp_sql <- with_mocked_bindings(
-    dbplyr::sql_query_save(
-      con = con,
-      sql = "SELECT 1",
-      name = "my_temp_view",
-      temporary = TRUE
-    ),
-    generate_temp_name = function(prefix = "dbplyr_temp") {
-      paste0(prefix, "_fixed")
-    },
+  local_mocked_bindings(
+    generate_temp_name = function(prefix = "dbplyr_temp") paste0(prefix, "_fixed"),
     .package = "brickster"
   )
-
+  temp_sql <- dbplyr::sql_query_save(con, "SELECT 1", "my_temp_view", temporary = TRUE)
   expect_match(temp_sql, "CREATE OR REPLACE TEMPORARY VIEW", ignore.case = TRUE)
   expect_match(temp_sql, "`my_temp_view_fixed`")
 
@@ -86,6 +78,32 @@ test_that("sql_query_save covers temporary and persistent branches", {
 
   expect_match(table_sql, "CREATE OR REPLACE TABLE", ignore.case = TRUE)
   expect_match(table_sql, "`already_quoted`")
+})
+
+test_that("saving and analyzing tables use the same qualified identifiers as DBI", {
+  con <- make_test_con()
+  names <- list(
+    "sales.orders", DBI::Id(schema = "sales", table = "orders"),
+    dbplyr::in_schema("sales", "orders"), DBI::SQL("`sales`.`orders`"),
+    dbplyr::as_table_path(dbplyr::in_schema("sales", "orders"), con),
+    dbplyr::ident_q("`sales`.`orders`")
+  )
+  purrr::walk(names, function(name) {
+    sql <- dbplyr::sql_query_save(con, "SELECT 1", name, temporary = FALSE)
+    expect_identical(sql, "CREATE OR REPLACE TABLE `sales`.`orders` AS SELECT 1")
+    expect_identical(
+      as.character(dbplyr::sql_table_analyze(con, name)),
+      "ANALYZE TABLE `sales`.`orders` COMPUTE STATISTICS"
+    )
+  })
+  sql <- dbplyr::sql_query_save(
+    con, "SELECT 1", dbplyr::in_catalog("main", "sales", "orders"), temporary = FALSE
+  )
+  expect_identical(sql, "CREATE OR REPLACE TABLE `main`.`sales`.`orders` AS SELECT 1")
+  expect_identical(
+    dbplyr::sql_query_save(con, "SELECT 1", DBI::SQL("`existing`")),
+    "CREATE OR REPLACE TEMPORARY VIEW `existing` AS SELECT 1"
+  )
 })
 
 test_that("db_collect uses connection query disposition and progress default", {
@@ -173,10 +191,9 @@ test_that("copy_to dispatches dbWriteTable for temporary and persistent modes", 
     .package = "DBI"
   )
   local_mocked_bindings(
-    tbl = function(src, from, ...) {
-      structure(list(name = from), class = "tbl_dbi")
-    },
-    .package = "dplyr"
+    db_sql_query = function(...) data.frame(a = integer()),
+    db_sql_exec_query = function(...) stop("Unexpected query submission"),
+    .package = "brickster"
   )
 
   out_temp <- dplyr::copy_to(
@@ -191,7 +208,7 @@ test_that("copy_to dispatches dbWriteTable for temporary and persistent modes", 
   out_persist <- dplyr::copy_to(
     dest = con,
     df = data.frame(a = 1:2),
-    name = "persist_tbl",
+    name = "sales.orders",
     overwrite = FALSE,
     temporary = FALSE
   )
@@ -201,7 +218,9 @@ test_that("copy_to dispatches dbWriteTable for temporary and persistent modes", 
   expect_true(state$calls[[1]]$temporary)
   expect_false(state$calls[[2]]$temporary)
   expect_identical(state$calls[[1]]$nrow, 2L)
-  expect_identical(state$calls[[2]]$name, "persist_tbl")
+  expect_identical(state$calls[[2]]$name, "sales.orders")
+  expect_match(as.character(dbplyr::sql_render(out_persist)), "`sales`.`orders`", fixed = TRUE)
+  expect_identical(colnames(out_persist), "a")
 })
 
 test_that("copy_to rejects invalid destination connections", {

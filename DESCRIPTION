@@ -20,7 +20,7 @@ Imports:
     cli,
     curl,
     DBI,
-    dbplyr,
+    dbplyr (>= 2.5.1),
     dplyr,
     fs,
     glue,

@@ -2,21 +2,30 @@
 % Please edit documentation in R/databricks-dbplyr.R
 \name{sql_query_fields.DatabricksConnection}
 \alias{sql_query_fields.DatabricksConnection}
-\title{SQL Query Fields for Databricks connections}
+\title{Discover fields with a zero-row query}
 \usage{
 \method{sql_query_fields}{DatabricksConnection}(con, sql, ...)
 }
 \arguments{
-\item{con}{DatabricksConnection object}
+\item{con}{A DatabricksConnection object}
 
 \item{sql}{SQL query to discover fields for}
 
-\item{...}{Additional arguments passed to other methods}
+\item{...}{Additional arguments (ignored)}
 }
 \value{
 SQL object for field discovery
 }
 \description{
-Generate SQL for field discovery queries optimized for Databricks.
-This method generates appropriate SQL for discovering table fields.
+Discover fields with a zero-row query
 }
+\seealso{
+Other dbplyr methods:
+\code{\link{copy_to.DatabricksConnection}()},
+\code{\link{db_collect.DatabricksConnection}()},
+\code{\link{dbplyr_edition.DatabricksConnection}()},
+\code{\link{sql_query_save.DatabricksConnection}()},
+\code{\link{sql_table_analyze.DatabricksConnection}()},
+\code{\link{sql_translation.DatabricksConnection}()}
+}
+\concept{dbplyr methods}

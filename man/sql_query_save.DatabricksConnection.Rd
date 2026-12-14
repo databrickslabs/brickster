@@ -18,8 +18,18 @@
 \item{...}{Additional arguments (ignored)}
 }
 \value{
-The table/view name (invisibly)
+A SQL string to create the requested table or view.
 }
 \description{
 Create temporary views and tables in Databricks
 }
+\seealso{
+Other dbplyr methods:
+\code{\link{copy_to.DatabricksConnection}()},
+\code{\link{db_collect.DatabricksConnection}()},
+\code{\link{dbplyr_edition.DatabricksConnection}()},
+\code{\link{sql_query_fields.DatabricksConnection}()},
+\code{\link{sql_table_analyze.DatabricksConnection}()},
+\code{\link{sql_translation.DatabricksConnection}()}
+}
+\concept{dbplyr methods}

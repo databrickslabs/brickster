@@ -154,7 +154,8 @@ test_that("copy_to validates inputs offline", {
 })
 
 test_that("Temporary name generation works correctly", {
-  # Test basic name generation
+  expected <- withr::with_seed(42, stats::runif(1))
+  withr::local_seed(42)
   name1 <- generate_temp_name()
   name2 <- generate_temp_name()
 
@@ -165,6 +166,7 @@ test_that("Temporary name generation works correctly", {
   # Test custom prefix
   custom_name <- generate_temp_name("custom_prefix")
   expect_match(custom_name, "^custom_prefix_")
+  expect_identical(stats::runif(1), expected)
 })
 
 

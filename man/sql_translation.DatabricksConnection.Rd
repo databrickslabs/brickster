@@ -6,7 +6,23 @@
 \usage{
 \method{sql_translation}{DatabricksConnection}(con)
 }
+\arguments{
+\item{con}{A DatabricksConnection object}
+}
+\value{
+A dbplyr SQL variant for scalar, aggregate and window functions.
+}
 \description{
 SQL translation environment for Databricks SQL
 }
+\seealso{
+Other dbplyr methods:
+\code{\link{copy_to.DatabricksConnection}()},
+\code{\link{db_collect.DatabricksConnection}()},
+\code{\link{dbplyr_edition.DatabricksConnection}()},
+\code{\link{sql_query_fields.DatabricksConnection}()},
+\code{\link{sql_query_save.DatabricksConnection}()},
+\code{\link{sql_table_analyze.DatabricksConnection}()}
+}
+\concept{dbplyr methods}
 \keyword{internal}
