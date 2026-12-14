@@ -1078,14 +1078,17 @@ db_sql_column <- function(x, target = "", nested = FALSE) {
   if (is.list(x)) {
     nulls <- purrr::map_lgl(x, is.null)
     items <- x[!nulls]
-    # Single-value records were flattened in older STRING columns.
-    if (grepl("^\\s*(STRING|VARCHAR|CHAR)\\b", target, ignore.case = TRUE) &&
-        all(lengths(items) == 1L) && !purrr::some(items, is.data.frame)) {
-      return(list(type = "STRING", values = x))
-    }
     records <- purrr::map_lgl(items, \(item) {
-      is.list(item) && !is.data.frame(item) && !is.null(names(item))
+      is.list(item) && !inherits(item, c("data.frame", "POSIXlt")) && !is.null(names(item))
     })
+    # Keep legacy scalar cells, including a mix of 1L and list(2L).
+    # Consistently named records still infer STRUCT for new tables.
+    if (all(lengths(items) == 1L) && !purrr::some(items, is.data.frame)) {
+      string <- grepl("^\\s*(STRING|VARCHAR|CHAR)\\b", target, ignore.case = TRUE)
+      if (string || (!nested && !array && !all(records) && purrr::every(items, db_is_scalar_cell))) {
+        return(list(type = "STRING", values = x))
+      }
+    }
     if (any(records)) {
       if (!all(records) || !purrr::every(items, db_valid_struct_fields)) {
         cli::cli_abort("Use named lists with distinct field names or {.code NULL} for each struct.")
@@ -1120,6 +1123,11 @@ db_sql_column <- function(x, target = "", nested = FALSE) {
     "STRING"
   )
   list(type = type, values = x)
+}
+
+db_is_scalar_cell <- function(x) {
+  if (!is.list(x) || inherits(x, "POSIXlt")) return(TRUE)
+  is.atomic(x[[1L]]) && length(x[[1L]]) == 1L
 }
 
 db_combine_sql_values <- function(x) {
@@ -1654,6 +1662,10 @@ db_format_sql_column <- function(x, is_binary) {
 
   if (inherits(x, "POSIXct")) {
     out <- db_timestamp_literal(x)
+  } else if (is.object(x) && !is.factor(x) && !inherits(x, "Date")) {
+    # Some classes format differently as a vector (e.g. hms pads fractions).
+    out <- purrr::map_chr(x, \(value) if (is.na(value)) NA_character_ else as.character(value))
+    if (!is.numeric(x) && !is.logical(x)) return(db_escape_string_literal(out))
   } else if (is.logical(x) || is.numeric(x)) {
     out <- as.character(x)
   } else {

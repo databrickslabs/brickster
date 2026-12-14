@@ -540,6 +540,29 @@ test_that("inline scalar lists remain strings and explicit arrays can have one e
   )
 })
 
+test_that("inline scalar cells keep their original string and numeric representations", {
+  value <- data.frame(id = 1:4)
+  value$mixed <- list(list(3L), 4L, list(key = 5L), NULL)
+  value$time <- list(as.POSIXlt("2024-01-01", tz = "UTC"), NULL, NULL, NULL)
+  value$number <- as.hexmode(c(1L, 256L, 17L, NA_integer_))
+  expect_identical(db_generate_typed_values_sql(value), paste0(
+    "(1, '3', '2024-01-01', 1), (2, '4', NULL, 256), ",
+    "(3, '5', NULL, 17), (4, NULL, NULL, NULL)"
+  ))
+})
+
+test_that("inline singleton lists still support explicitly typed nested arrays", {
+  value <- data.frame(id = 1:2)
+  value$items <- list(list(1L), list(2L))
+  expect_identical(db_generate_typed_values_sql(value), "(1, '1'), (2, '2')")
+  columns <- db_sql_columns(value, c(items = "ARRAY<INT>"))
+  expect_identical(db_generate_typed_values_sql(value, columns), "(1, array(1)), (2, array(2))")
+
+  value$items <- list(list(1:2), list(3:4))
+  expect_identical(db_generate_typed_values_sql(value),
+                   "(1, array(array(1, 2))), (2, array(array(3, 4)))")
+})
+
 test_that("single-field records can still be written to existing string columns", {
   value <- data.frame(id = 1:2)
   value$detail <- list(list(code = "old"), NULL)
