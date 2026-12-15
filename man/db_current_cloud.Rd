@@ -2,7 +2,7 @@
 % Please edit documentation in R/misc-helpers.R
 \name{db_current_cloud}
 \alias{db_current_cloud}
-\title{Detect Current Workspaces Cloud}
+\title{Detect the Current Workspace's Cloud}
 \usage{
 db_current_cloud(host = db_host(), token = db_token(), perform_request = TRUE)
 }
@@ -15,8 +15,19 @@ db_current_cloud(host = db_host(), token = db_token(), perform_request = TRUE)
 \code{FALSE} the httr2 request is returned \emph{without} being performed.}
 }
 \value{
-String
+If \code{perform_request = TRUE}, one of \code{"aws"}, \code{"gcp"} or \code{"azure"}.
+Otherwise an \code{httr2_request} for the node types used to detect the cloud.
 }
 \description{
-Detect Current Workspaces Cloud
+Detect the Current Workspace's Cloud
 }
+\seealso{
+Other Databricks Authentication Helpers:
+\code{\link{db_current_user}()},
+\code{\link{db_current_workspace_id}()},
+\code{\link{db_host}()},
+\code{\link{db_read_netrc}()},
+\code{\link{db_token}()},
+\code{\link{db_wsid}()}
+}
+\concept{Databricks Authentication Helpers}

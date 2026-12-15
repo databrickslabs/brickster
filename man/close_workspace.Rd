@@ -9,6 +9,10 @@ close_workspace(host = db_host())
 \arguments{
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 }
+\value{
+The result of the RStudio connection observer callback, or
+\code{NULL} when the observer is unavailable.
+}
 \description{
 Close Databricks Workspace Connection
 }
@@ -17,3 +21,8 @@ Close Databricks Workspace Connection
 close_workspace(host = db_host())
 }
 }
+\seealso{
+Other Workspace Connection:
+\code{\link{open_workspace}()}
+}
+\concept{Workspace Connection}

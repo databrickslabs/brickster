@@ -908,6 +908,8 @@ list_columns <- function(host, token, path = "", ...) {
 
 }
 
+# nocov end
+
 preview_object <- function(host, token, rowLimit,
                            path = "",
                            cluster = NULL,
@@ -923,79 +925,64 @@ preview_object <- function(host, token, rowLimit,
                            volume = NULL,
                            ...) {
 
-  ws_id <- db_current_workspace_id()
-
-  if (!is.null(catalog)) {
-
-    if (!is.null(catalog) && !is.null(schema) && !is.null(func)) {
-      path <- paste0(c("functions", catalog, schema, func), collapse = "/")
-    } else if (!is.null(catalog) && !is.null(schema) && !is.null(model) && !is.null(version)) {
-      version <- get_model_version_from_string(version)
-      path <- paste0(c("models", catalog, schema, model, "version", version), collapse = "/")
-    } else if (!is.null(catalog) && !is.null(schema) && !is.null(model)) {
-      path <- paste0(c("models", catalog, schema, model), collapse = "/")
-    } else if (!is.null(catalog) && !is.null(schema) && !is.null(volume)) {
-      path <- paste0(c("volumes", catalog, schema, volume), collapse = "/")
-    } else if (!is.null(catalog) && !is.null(schema) && !is.null(table)) {
-      path <- paste0(c(catalog, schema, table), collapse = "/")
-    } else if (!is.null(catalog) && !is.null(schema)) {
-      path <- paste0(c(catalog, schema), collapse = "/")
-    } else {
-      path <- catalog
-    }
-
-    url <- glue::glue("https://{host}/explore/data/{path}?o={ws_id}")
-    return(utils::browseURL(url))
-
-  }
-
-  # version of model
-  if (!is.null(version) && !is.null(model)) {
-    version <- gsub("(\\d+) .*", "\\1", version)
-    url <- glue::glue("https://{host}/?o={ws_id}#mlflow/models/{model}/versions/{version}")
-    return(utils::browseURL(url))
-  }
-
-  # model
-  if (is.null(version) && !is.null(model)) {
-    url <- glue::glue("https://{host}/ml/models/{model}?o={ws_id}")
-    return(utils::browseURL(url))
-  }
-
-  # experiment
-  if (!is.null(experiment)) {
-    id <- get_id_from_panel_name(experiment)
-    url <- glue::glue("https://{host}/?o={ws_id}#mlflow/experiments/{id}")
-    return(utils::browseURL(url))
-  }
-
-  if (!is.null(cluster)) {
-    id <- get_id_from_panel_name(cluster)
-    url <- glue::glue("https://{host}/?o={ws_id}#setting/clusters/{id}/configuration")
-    return(utils::browseURL(url))
-  }
-
   if (!is.null(warehouse)) {
     id <- get_id_from_panel_name(warehouse)
-    url <- glue::glue("https://{host}/sql/warehouses/{id}")
-    return(utils::browseURL(url))
+    return(utils::browseURL(glue::glue("https://{host}/sql/warehouses/{id}")))
+  }
+  if (is.null(catalog) && is.null(model) && is.null(experiment) && is.null(cluster)) {
+    return(invisible(NULL))
   }
 
+  ws_id <- db_current_workspace_id(host = host, token = token)
+  query <- if (is.null(ws_id)) "" else paste0("?o=", ws_id)
+
+  if (!is.null(catalog)) {
+    parts <- if (is.null(schema)) {
+      catalog
+    } else if (!is.null(func)) {
+      c("functions", catalog, schema, func)
+    } else if (!is.null(model) && !is.null(version)) {
+      c("models", catalog, schema, model, "version", get_model_version_from_string(version))
+    } else if (!is.null(model)) {
+      c("models", catalog, schema, model)
+    } else if (!is.null(volume)) {
+      c("volumes", catalog, schema, volume)
+    } else {
+      c(catalog, schema, table)
+    }
+    path <- paste(curl::curl_escape(parts), collapse = "/")
+    url <- glue::glue("https://{host}/explore/data/{path}{query}")
+  } else if (!is.null(model) && !is.null(version)) {
+    version <- get_model_version_from_string(version)
+    model <- curl::curl_escape(model)
+    url <- glue::glue("https://{host}/{query}#mlflow/models/{model}/versions/{version}")
+  } else if (!is.null(model)) {
+    model <- curl::curl_escape(model)
+    url <- glue::glue("https://{host}/ml/models/{model}{query}")
+  } else if (!is.null(experiment)) {
+    id <- get_id_from_panel_name(experiment)
+    url <- glue::glue("https://{host}/{query}#mlflow/experiments/{id}")
+  } else {
+    id <- get_id_from_panel_name(cluster)
+    url <- glue::glue("https://{host}/{query}#setting/clusters/{id}/configuration")
+  }
+  utils::browseURL(url)
 }
-# nocov end
 
 #' Connect to Databricks Workspace
 #'
 #' @inheritParams auth_params
 #' @param name Desired name to assign the connection
+#' @returns The result of the RStudio connection observer callback, or
+#'   `NULL` when the observer is unavailable.
+#' @family Workspace Connection
 #'
 #' @export
 #'
 #' @examples
 #' \dontrun{
-#' open_workspace(host = db_host(), token = db_token, name = "MyWorkspace")
+#' open_workspace(host = db_host(), token = db_token(), name = "MyWorkspace")
 #' }
-#' @importFrom glue glue
 open_workspace <- function(host = db_host(), token = db_token(), name = NULL) {
   # nocov start
   observer <- getOption("connectionObserver")
@@ -1064,6 +1051,9 @@ open_workspace <- function(host = db_host(), token = db_token(), name = NULL) {
 #' Close Databricks Workspace Connection
 #'
 #' @inheritParams auth_params
+#' @returns The result of the RStudio connection observer callback, or
+#'   `NULL` when the observer is unavailable.
+#' @family Workspace Connection
 #'
 #' @export
 #'

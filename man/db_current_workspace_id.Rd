@@ -19,8 +19,19 @@ db_current_workspace_id(
 \code{FALSE} the httr2 request is returned \emph{without} being performed.}
 }
 \value{
-String
+If \code{perform_request = TRUE}, the workspace ID as a string or
+\code{NULL} if the response omits the header. Otherwise an \code{httr2_request}.
 }
 \description{
 Detect Current Workspace ID
 }
+\seealso{
+Other Databricks Authentication Helpers:
+\code{\link{db_current_cloud}()},
+\code{\link{db_current_user}()},
+\code{\link{db_host}()},
+\code{\link{db_read_netrc}()},
+\code{\link{db_token}()},
+\code{\link{db_wsid}()}
+}
+\concept{Databricks Authentication Helpers}

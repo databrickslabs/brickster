@@ -1,5 +1,8 @@
 # brickster (development version)
 
+-   `db_current_cloud(perform_request = FALSE)` returns a request without contacting the workspace. Cloud detection skips node types with missing instance families.
+-   Connections pane previews use the selected workspace's credentials and preserve spaces and special characters in object names.
+-   Warehouse previews open directly without a workspace ID lookup.
 -   Empty or malformed JSON error responses preserve the HTTP status or the server's response text.
 -   Recursive `db_volume_dir_delete()` stops on a failed child deletion and reports the original error.
 -   `get_and_start_warehouse()` reports failed starts, including a return to `STOPPED` after `STARTING`.
