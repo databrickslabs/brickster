@@ -11,7 +11,8 @@ db_sql_exec_poll_for_success(
   show_progress = TRUE,
   host = db_host(),
   token = db_token(),
-  resp = NULL
+  resp = NULL,
+  deadline = Inf
 )
 ```
 
@@ -44,3 +45,7 @@ db_sql_exec_poll_for_success(
 
   Optional initial response from
   [`db_sql_exec_query()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_query.md).
+
+- deadline:
+
+  Elapsed time after which to stop requesting status updates.

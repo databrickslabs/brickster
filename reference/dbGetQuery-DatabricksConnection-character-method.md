@@ -14,7 +14,8 @@ dbGetQuery(
   ...,
   query_tags = conn@query_tags,
   n = -1,
-  row_limit = NULL
+  row_limit = NULL,
+  poll_timeout = Inf
 )
 ```
 
@@ -63,6 +64,16 @@ dbGetQuery(
   but unlike the `LIMIT` clause in SQL, it also sets the `truncated`
   field in the response to indicate whether the result was trimmed due
   to the limit or not.
+
+- poll_timeout:
+
+  Positive number of seconds to wait for SQL execution, measured from
+  the start of this call. The default (`Inf`) waits indefinitely. The
+  limit is checked between requests. A request in progress can finish
+  later. Timing out stops local polling and leaves the statement
+  running. Check the statement ID with
+  [`db_sql_exec_status()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.md)
+  before resubmitting.
 
 ## Value
 

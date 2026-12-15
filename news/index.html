@@ -48,6 +48,8 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
 <ul><li>
+<code><a href="../reference/db_sql_query.html">db_sql_query()</a></code> and DBI methods that wait for SQL completion accept <code>poll_timeout</code> in seconds. The default remains unlimited. A timeout stops local polling and reports the statement ID.</li>
+<li>
 <code><a href="../reference/db_context_command_run.html">db_context_command_run()</a></code> requires exactly one of <code>command</code> and <code>command_file</code>.</li>
 <li>
 <code><a href="../reference/db_context_command_run_and_wait.html">db_context_command_run_and_wait()</a></code> parses Python results with the default or explicit language and waits for cancellation to finish.</li>

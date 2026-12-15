@@ -68,7 +68,8 @@
 <span>  host <span class="op">=</span> <span class="fu"><a href="db_host.html">db_host</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  show_progress <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  query_tags <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  query_tags <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  poll_timeout <span class="op">=</span> <span class="cn">Inf</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -164,6 +165,14 @@ example <code>list(team = "informatics", environment = "dev")</code>. Supply at 
 value for a key-only tag. <code>NULL</code> or <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code> omits tags from the request.
 Tags are recorded in <code>system.query.history.query_tags</code>; they are distinct
 from the saved-query metadata <code>tags</code> in <code><a href="db_query_create.html">db_query_create()</a></code>.</p></dd>
+
+
+<dt id="arg-poll-timeout">poll_timeout<a class="anchor" aria-label="anchor" href="#arg-poll-timeout"></a></dt>
+<dd><p>Positive number of seconds to wait for SQL execution,
+measured from the start of this call. The default (<code>Inf</code>) waits indefinitely.
+The limit is checked between requests. A request in progress can finish
+later. Timing out stops local polling and leaves the statement running.
+Check the statement ID with <code><a href="db_sql_exec_status.html">db_sql_exec_status()</a></code> before resubmitting.</p></dd>
 
 </dl></div>
     <div class="section level2">

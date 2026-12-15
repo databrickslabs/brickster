@@ -53,7 +53,13 @@
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="co"># S4 method for class 'DatabricksResult'</span></span>
-<span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch</a></span><span class="op">(</span><span class="va">res</span>, n <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, show_progress <span class="op">=</span> <span class="va">res</span><span class="op">@</span><span class="va">connection</span><span class="op">@</span><span class="va">show_progress</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch</a></span><span class="op">(</span></span>
+<span>  <span class="va">res</span>,</span>
+<span>  n <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>,</span>
+<span>  show_progress <span class="op">=</span> <span class="va">res</span><span class="op">@</span><span class="va">connection</span><span class="op">@</span><span class="va">show_progress</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  poll_timeout <span class="op">=</span> <span class="cn">Inf</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -77,6 +83,14 @@ Defaults to the connection's <code>show_progress</code> setting.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional arguments (ignored)</p></dd>
 
+
+<dt id="arg-poll-timeout">poll_timeout<a class="anchor" aria-label="anchor" href="#arg-poll-timeout"></a></dt>
+<dd><p>Positive number of seconds to wait for SQL execution,
+measured from the start of this call. The default (<code>Inf</code>) waits indefinitely.
+The limit is checked between requests. A request in progress can finish
+later. Timing out stops local polling and leaves the statement running.
+Check the statement ID with <code><a href="db_sql_exec_status.html">db_sql_exec_status()</a></code> before resubmitting.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -87,7 +101,9 @@ with <code>NA_character_</code> for SQL nulls.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Each fetch resumes at the first unread row. Fetching zero rows
 returns the schema without advancing the result. After the final row,
-further fetches return an empty data frame with the same columns.</p>
+further fetches return an empty data frame with the same columns.
+If polling times out, call <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">dbFetch()</a></code> again on the same result to resume
+waiting without submitting the statement again.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

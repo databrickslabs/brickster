@@ -6,7 +6,13 @@ Fetch results from Databricks query
 
 ``` r
 # S4 method for class 'DatabricksResult'
-dbFetch(res, n = -1, show_progress = res@connection@show_progress, ...)
+dbFetch(
+  res,
+  n = -1,
+  show_progress = res@connection@show_progress,
+  ...,
+  poll_timeout = Inf
+)
 ```
 
 ## Arguments
@@ -29,6 +35,16 @@ dbFetch(res, n = -1, show_progress = res@connection@show_progress, ...)
 
   Additional arguments (ignored)
 
+- poll_timeout:
+
+  Positive number of seconds to wait for SQL execution, measured from
+  the start of this call. The default (`Inf`) waits indefinitely. The
+  limit is checked between requests. A request in progress can finish
+  later. Timing out stops local polling and leaves the statement
+  running. Check the statement ID with
+  [`db_sql_exec_status()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.md)
+  before resubmitting.
+
 ## Value
 
 A data frame with up to `n` rows. `INLINE` columns contain text with
@@ -38,7 +54,10 @@ A data frame with up to `n` rows. `INLINE` columns contain text with
 
 Each fetch resumes at the first unread row. Fetching zero rows returns
 the schema without advancing the result. After the final row, further
-fetches return an empty data frame with the same columns.
+fetches return an empty data frame with the same columns. If polling
+times out, call
+[`dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html) again on the
+same result to resume waiting without submitting the statement again.
 
 ## See also
 

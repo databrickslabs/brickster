@@ -245,6 +245,16 @@ requests at most one row from the warehouse and returns just the schema.
 <code><a href="https://dbi.r-dbi.org/reference/dbHasCompleted.html" class="external-link">dbHasCompleted()</a></code> becomes <code>TRUE</code> once all rows
 have been fetched. Use <code><a href="../reference/db_sql_exec_status.html">db_sql_exec_status()</a></code> with the
 statement ID to check execution separately.</p>
+<p>Use <code>dbGetQuery(con, sql, poll_timeout = 60)</code> to stop
+checking for completion after a minute. The default is <code>Inf</code>.
+The limit includes time spent submitting the statement and is checked
+between requests. The initial <code>wait_timeout</code> and the timeout
+for downloading each chunk are separate settings.</p>
+<p>A polling timeout leaves the statement running on the warehouse.
+Check the statement ID in the error with
+<code><a href="../reference/db_sql_exec_status.html">db_sql_exec_status()</a></code> before submitting a write again. For
+asynchronous queries, call <code>dbFetch(res, poll_timeout = 60)</code>
+again on the same result to resume waiting.</p>
 <p><code>INLINE</code> results use character columns. This preserves the
 exact text of large integers and decimals, with
 <code>NA_character_</code> for SQL nulls. The default

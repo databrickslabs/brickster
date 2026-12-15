@@ -20,7 +20,8 @@ db_sql_exec_and_wait(
   host = db_host(),
   token = db_token(),
   show_progress = TRUE,
-  query_tags = NULL
+  query_tags = NULL,
+  poll_timeout = Inf
 )
 ```
 
@@ -101,6 +102,11 @@ db_sql_exec_and_wait(
   Databricks workspace token, defaults to calling
   [`db_token()`](https://databrickslabs.github.io/brickster/reference/db_token.md).
 
+- show_progress:
+
+  If `TRUE`, show progress updates during query execution (default:
+  `TRUE`)
+
 - query_tags:
 
   Optional named list of execution-level query tags, for example
@@ -111,6 +117,16 @@ db_sql_exec_and_wait(
   request. Tags are recorded in `system.query.history.query_tags`; they
   are distinct from the saved-query metadata `tags` in
   [`db_query_create()`](https://databrickslabs.github.io/brickster/reference/db_query_create.md).
+
+- poll_timeout:
+
+  Positive number of seconds to wait for SQL execution, measured from
+  the start of this call. The default (`Inf`) waits indefinitely. The
+  limit is checked between requests. A request in progress can finish
+  later. Timing out stops local polling and leaves the statement
+  running. Check the statement ID with
+  [`db_sql_exec_status()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.md)
+  before resubmitting.
 
 ## Value
 

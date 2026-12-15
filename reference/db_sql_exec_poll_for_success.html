@@ -58,7 +58,8 @@
 <span>  show_progress <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  host <span class="op">=</span> <span class="fu"><a href="db_host.html">db_host</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  resp <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  resp <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  deadline <span class="op">=</span> <span class="cn">Inf</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -89,6 +90,10 @@
 
 <dt id="arg-resp">resp<a class="anchor" aria-label="anchor" href="#arg-resp"></a></dt>
 <dd><p>Optional initial response from <code><a href="db_sql_exec_query.html">db_sql_exec_query()</a></code>.</p></dd>
+
+
+<dt id="arg-deadline">deadline<a class="anchor" aria-label="anchor" href="#arg-deadline"></a></dt>
+<dd><p>Elapsed time after which to stop requesting status updates.</p></dd>
 
 </dl></div>
 

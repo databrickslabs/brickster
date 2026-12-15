@@ -61,7 +61,8 @@
 <span>  <span class="va">...</span>,</span>
 <span>  query_tags <span class="op">=</span> <span class="va">conn</span><span class="op">@</span><span class="va">query_tags</span>,</span>
 <span>  n <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>,</span>
-<span>  row_limit <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  row_limit <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  poll_timeout <span class="op">=</span> <span class="cn">Inf</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -108,6 +109,14 @@ supplied list replaces all connection tags for this statement only;
 result set, but unlike the <code>LIMIT</code> clause in SQL, it also sets the
 <code>truncated</code> field in the response to indicate whether the result was trimmed
 due to the limit or not.</p></dd>
+
+
+<dt id="arg-poll-timeout">poll_timeout<a class="anchor" aria-label="anchor" href="#arg-poll-timeout"></a></dt>
+<dd><p>Positive number of seconds to wait for SQL execution,
+measured from the start of this call. The default (<code>Inf</code>) waits indefinitely.
+The limit is checked between requests. A request in progress can finish
+later. Timing out stops local polling and leaves the statement running.
+Check the statement ID with <code><a href="db_sql_exec_status.html">db_sql_exec_status()</a></code> before resubmitting.</p></dd>
 
 </dl></div>
     <div class="section level2">

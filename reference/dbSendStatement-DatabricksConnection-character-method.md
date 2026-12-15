@@ -6,7 +6,13 @@ Send statement to Databricks
 
 ``` r
 # S4 method for class 'DatabricksConnection,character'
-dbSendStatement(conn, statement, ..., query_tags = conn@query_tags)
+dbSendStatement(
+  conn,
+  statement,
+  ...,
+  query_tags = conn@query_tags,
+  poll_timeout = Inf
+)
 ```
 
 ## Arguments
@@ -31,6 +37,16 @@ dbSendStatement(conn, statement, ..., query_tags = conn@query_tags)
   replaces all connection tags for this statement only; `NULL` or
   [`list()`](https://rdrr.io/r/base/list.html) omits tags for this
   statement.
+
+- poll_timeout:
+
+  Positive number of seconds to wait for SQL execution, measured from
+  the start of this call. The default (`Inf`) waits indefinitely. The
+  limit is checked between requests. A request in progress can finish
+  later. Timing out stops local polling and leaves the statement
+  running. Check the statement ID with
+  [`db_sql_exec_status()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.md)
+  before resubmitting.
 
 ## Value
 

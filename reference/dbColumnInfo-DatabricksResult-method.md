@@ -6,7 +6,7 @@ Get column information from result
 
 ``` r
 # S4 method for class 'DatabricksResult'
-dbColumnInfo(res, ...)
+dbColumnInfo(res, ..., poll_timeout = Inf)
 ```
 
 ## Arguments
@@ -18,6 +18,16 @@ dbColumnInfo(res, ...)
 - ...:
 
   Additional arguments (ignored)
+
+- poll_timeout:
+
+  Positive number of seconds to wait for SQL execution, measured from
+  the start of this call. The default (`Inf`) waits indefinitely. The
+  limit is checked between requests. A request in progress can finish
+  later. Timing out stops local polling and leaves the statement
+  running. Check the statement ID with
+  [`db_sql_exec_status()`](https://databrickslabs.github.io/brickster/reference/db_sql_exec_status.md)
+  before resubmitting.
 
 ## Value
 

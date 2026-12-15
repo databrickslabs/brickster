@@ -2,6 +2,10 @@
 
 ## brickster (development version)
 
+- [`db_sql_query()`](https://databrickslabs.github.io/brickster/reference/db_sql_query.md)
+  and DBI methods that wait for SQL completion accept `poll_timeout` in
+  seconds. The default remains unlimited. A timeout stops local polling
+  and reports the statement ID.
 - [`db_context_command_run()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run.md)
   requires exactly one of `command` and `command_file`.
 - [`db_context_command_run_and_wait()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run_and_wait.md)
