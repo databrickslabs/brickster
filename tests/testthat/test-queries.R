@@ -53,53 +53,24 @@ skip_on_cran()
 skip_unless_authenticated()
 skip_unless_aws_workspace()
 
-test_that("Queries API", {
-  # create a small serverless sql warehouse to create query
-  expect_no_error({
-    random_id <- sample.int(100000, 1)
-    test_warehouse <- db_sql_warehouse_create(
-      name = paste0("brickster_test_warehouse_", random_id),
-      cluster_size = "2X-Small",
-      warehouse_type = "PRO",
-      enable_serverless_compute = TRUE
-    )
-  })
+test_that("saved queries can be updated and moved to the trash", {
+  warehouse_id <- local_test_warehouse()
+  name <- fs::path_file(fs::file_temp(pattern = "brickster_query_"))
+  expect_no_error(db_query_list())
+  query <- db_query_create(
+    warehouse_id = warehouse_id, query_text = "SELECT 1", display_name = name
+  )
+  state <- new.env(parent = emptyenv())
+  state$deleted <- FALSE
+  withr::defer(if (!state$deleted) db_query_delete(id = query$id))
 
-  expect_no_error({
-    db_query_list()
-  })
-
-  expect_no_error({
-    query <- db_query_create(
-      warehouse_id = test_warehouse$id,
-      query_text = "select 1",
-      display_name = "brickster_query"
-    )
-  })
-
-  expect_no_error({
-    query_updated <- db_query_update(
-      id = query$id,
-      query_text = "select 2",
-      display_name = "brickster_query_updated"
-    )
-  })
-
-  expect_no_error({
-    query_deleted <- db_query_delete(id = query$id)
-  })
-  expect_length(query_deleted, 0L)
-
-  # check state of query - should be trashed
-  expect_no_error({
-    query_del_get <- db_query_get(id = query_updated$id)
-  })
-  expect_equal(query_del_get$lifecycle_state, "TRASHED")
-
-  # cleanup/delete the warehouse used for testing
-  expect_no_error({
-    db_sql_warehouse_delete(
-      id = test_warehouse$id
-    )
-  })
+  updated <- db_query_update(
+    id = query$id, query_text = "SELECT 2", display_name = paste0(name, "_updated")
+  )
+  expect_identical(updated$id, query$id)
+  expect_identical(updated$query_text, "SELECT 2")
+  deleted <- db_query_delete(id = query$id)
+  state$deleted <- TRUE
+  expect_length(deleted, 0L)
+  expect_identical(db_query_get(id = query$id)$lifecycle_state, "TRASHED")
 })

@@ -268,3 +268,51 @@ test_that("warehouse print shows type as Serverless, Pro, or Classic", {
   expect_true(grepl("\n  Size: Small [1/1]\n", pro_print, fixed = TRUE))
   expect_true(grepl("\n  Size: Small [1/1]\n", classic_print, fixed = TRUE))
 })
+
+test_that("a configured warehouse is never provisioned or deleted by the test suite", {
+  withr::local_envvar(c(DATABRICKS_WAREHOUSE_ID = "provided"))
+  local_mocked_bindings(
+    db_sql_warehouse_create = function(...) stop("unexpected warehouse creation"),
+    get_and_start_warehouse = function(...) stop("unexpected warehouse startup"),
+    db_sql_warehouse_delete = function(...) stop("unexpected warehouse deletion"),
+    .package = "brickster"
+  )
+  run <- function() local_test_warehouse(.env = environment())
+  expect_identical(run(), "provided")
+})
+
+test_that("tests reuse an owned warehouse and delete it once at teardown", {
+  withr::local_envvar(c(DATABRICKS_WAREHOUSE_ID = NA))
+  state <- new.env(parent = emptyenv())
+  state$calls <- character()
+  local_mocked_bindings(
+    db_sql_warehouse_create = function(...) {
+      state$calls <- c(state$calls, "create")
+      list(id = "owned")
+    },
+    get_and_start_warehouse = function(id) state$calls <- c(state$calls, paste("start", id)),
+    db_sql_warehouse_delete = function(id) state$calls <- c(state$calls, paste("delete", id)),
+    .package = "brickster"
+  )
+  run <- function() {
+    expect_identical(local_test_warehouse(.env = environment()), "owned")
+    expect_identical(local_test_warehouse(.env = environment()), "owned")
+    expect_identical(state$calls, c("create", "start owned"))
+  }
+  run()
+  expect_identical(state$calls, c("create", "start owned", "delete owned"))
+})
+
+test_that("an owned test warehouse is cleaned up even if startup fails", {
+  withr::local_envvar(c(DATABRICKS_WAREHOUSE_ID = NA))
+  state <- new.env(parent = emptyenv())
+  local_mocked_bindings(
+    db_sql_warehouse_create = function(...) list(id = "created"),
+    get_and_start_warehouse = function(id) stop("warehouse failed to start"),
+    db_sql_warehouse_delete = function(id) state$deleted <- id,
+    .package = "brickster"
+  )
+  run <- function() local_test_warehouse(.env = environment())
+  expect_error(run(), "warehouse failed to start")
+  expect_identical(state$deleted, "created")
+})
