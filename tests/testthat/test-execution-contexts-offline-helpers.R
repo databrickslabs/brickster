@@ -243,6 +243,24 @@ test_that("context managers join command lines and use the selected language", {
   expect_true(manager$close())
 })
 
+test_that("a slow command submission can exhaust the timeout before polling", {
+  state <- new.env(parent = emptyenv())
+  state$time <- 0
+  local_mocked_bindings(
+    db_poll_time = function() state$time,
+    db_context_command_run = function(...) {
+      state$time <- 5
+      list(id = "cmd-123", language = "python")
+    },
+    db_context_command_status = function(...) stop("unexpected status request"),
+    .package = "brickster"
+  )
+  expect_error(
+    db_context_command_run_and_wait("c", "ctx", command = "1", poll_timeout = 1),
+    "Timed out.*cmd-123.*submitted"
+  )
+})
+
 test_that("a command timeout reports its ID and does not resubmit or cancel", {
   state <- new.env(parent = emptyenv())
   state$time <- 0

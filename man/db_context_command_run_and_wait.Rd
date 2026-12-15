@@ -39,8 +39,9 @@ db_context_command_run_and_wait(
 \item{token}{Databricks workspace token, defaults to calling \code{\link[=db_token]{db_token()}}.}
 
 \item{poll_timeout}{Maximum number of seconds to spend waiting for the
-command. Defaults to \code{Inf}. Timing out stops polling and leaves the command
-running. Check its ID with \code{\link[=db_context_command_status]{db_context_command_status()}}.}
+command, including submission time. Defaults to \code{Inf}. The limit is checked
+between requests. A timeout stops polling and leaves the command running.
+Check its ID with \code{\link[=db_context_command_status]{db_context_command_status()}}.}
 }
 \value{
 When \code{parse_result = FALSE}, the final command status as a list.

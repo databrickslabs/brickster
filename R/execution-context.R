@@ -186,8 +186,9 @@ db_context_command_run <- function(
 #'
 #' @param parse_result Boolean, determines if results are parsed automatically.
 #' @param poll_timeout Maximum number of seconds to spend waiting for the
-#'   command. Defaults to `Inf`. Timing out stops polling and leaves the command
-#'   running. Check its ID with [db_context_command_status()].
+#'   command, including submission time. Defaults to `Inf`. The limit is checked
+#'   between requests. A timeout stops polling and leaves the command running.
+#'   Check its ID with [db_context_command_status()].
 #' @inheritParams db_context_command_run
 #'
 #' @family Execution Context API
@@ -224,6 +225,8 @@ db_context_command_run_and_wait <- function(
     token = token
   )
 
+  operation <- paste("command", command$id)
+  db_poll_wait(deadline, 0, operation, "submitted")
   repeat {
     command_status <- db_context_command_status(
       cluster_id = cluster_id,
@@ -234,7 +237,7 @@ db_context_command_run_and_wait <- function(
     )
     status <- tolower(command_status$status %||% "unknown")
     if (!status %in% c("running", "queued", "cancelling")) break
-    db_poll_wait(deadline, 0.5, paste("command", command$id), status)
+    db_poll_wait(deadline, 0.5, operation, status)
   }
 
   if (!parse_result) {
