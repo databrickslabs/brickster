@@ -4,7 +4,13 @@
 \alias{dbExecute,DatabricksConnection,character-method}
 \title{Execute statement on Databricks}
 \usage{
-\S4method{dbExecute}{DatabricksConnection,character}(conn, statement, ..., query_tags = conn@query_tags)
+\S4method{dbExecute}{DatabricksConnection,character}(
+  conn,
+  statement,
+  ...,
+  query_tags = conn@query_tags,
+  poll_timeout = Inf
+)
 }
 \arguments{
 \item{conn}{A DatabricksConnection object}
@@ -17,6 +23,12 @@
 \code{\link[=db_sql_exec_query]{db_sql_exec_query()}}. Defaults to the connection's tags. An explicitly
 supplied list replaces all connection tags for this statement only;
 \code{NULL} or \code{list()} omits tags for this statement.}
+
+\item{poll_timeout}{Positive number of seconds to wait for SQL execution,
+measured from the start of this call. The default (\code{Inf}) waits indefinitely.
+The limit is checked between requests. A request in progress can finish
+later. Timing out stops local polling and leaves the statement running.
+Check the statement ID with \code{\link[=db_sql_exec_status]{db_sql_exec_status()}} before resubmitting.}
 }
 \value{
 Number of rows in result set (from metadata, without loading data)

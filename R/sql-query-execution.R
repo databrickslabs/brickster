@@ -291,16 +291,20 @@ db_sql_abort <- function(status) {
 #'   0.1 seconds and doubles after each pending response until it reaches this limit.
 #' @param show_progress If `TRUE`, show progress updates during polling (default: `TRUE`)
 #' @param resp Optional initial response from [db_sql_exec_query()].
+#' @param deadline Elapsed time after which to stop requesting status updates.
 db_sql_exec_poll_for_success <- function(
   statement_id,
   interval = 1,
   show_progress = TRUE,
   host = db_host(),
   token = db_token(),
-  resp = NULL
+  resp = NULL,
+  deadline = Inf
 ) {
   running <- c("RUNNING", "PENDING")
   if (is.null(resp) || (resp$status$state %||% "") %in% running) {
+    operation <- paste("SQL statement", statement_id)
+    db_poll_wait(deadline, 0, operation, resp$status$state %||% "unknown")
     delay <- min(interval, 0.1)
     if (show_progress) {
       cli::cli_progress_step("Executing query")
@@ -308,7 +312,7 @@ db_sql_exec_poll_for_success <- function(
     repeat {
       resp <- db_sql_exec_status(statement_id = statement_id, host = host, token = token)
       if (!(resp$status$state %||% "") %in% running) break
-      Sys.sleep(delay)
+      db_poll_wait(deadline, delay, operation, resp$status$state)
       delay <- min(2 * delay, interval)
     }
   }
@@ -363,6 +367,7 @@ db_sql_format_query_tags <- function(query_tags) {
 #' This separates the execution/polling logic from result fetching.
 #'
 #' @inheritParams db_sql_exec_query
+#' @inheritParams db_sql_query
 #' @param wait_timeout Initial wait timeout (default "0s")
 #' @returns Status response with manifest when query completes successfully
 #' @keywords internal
@@ -380,9 +385,10 @@ db_sql_exec_and_wait <- function(
   host = db_host(),
   token = db_token(),
   show_progress = TRUE,
-  query_tags = NULL
+  query_tags = NULL,
+  poll_timeout = Inf
 ) {
-  # Validate arguments
+  deadline <- db_poll_deadline(poll_timeout, 0.1)
   disposition <- match.arg(disposition)
   format <- match.arg(format)
 
@@ -410,7 +416,7 @@ db_sql_exec_and_wait <- function(
 
   db_sql_exec_poll_for_success(
     resp$statement_id, interval = 0.1, show_progress = show_progress,
-    host = host, token = token, resp = resp
+    host = host, token = token, resp = resp, deadline = deadline
   )
 }
 
@@ -741,6 +747,11 @@ db_assert_row_limit <- function(row_limit) {
 #'   as a tibble with character columns and `NA_character_` for SQL nulls.
 #'   Use `EXTERNAL_LINKS` for Arrow's native data types.
 #' @param wait_timeout Initial wait timeout, default `"5s"`. See [db_sql_exec_query()].
+#' @param poll_timeout Positive number of seconds to wait for SQL execution,
+#'   measured from the start of this call. The default (`Inf`) waits indefinitely.
+#'   The limit is checked between requests. A request in progress can finish
+#'   later. Timing out stops local polling and leaves the statement running.
+#'   Check the statement ID with [db_sql_exec_status()] before resubmitting.
 #' @param show_progress If `TRUE`, show progress updates during query execution (default: `TRUE`)
 #' @returns [tibble::tibble] or [arrow::Table].
 #' @family SQL Execution APIs
@@ -761,7 +772,8 @@ db_sql_query <- function(
   host = db_host(),
   token = db_token(),
   show_progress = TRUE,
-  query_tags = NULL
+  query_tags = NULL,
+  poll_timeout = Inf
 ) {
   disposition <- match.arg(disposition, c("EXTERNAL_LINKS", "INLINE"))
   db_assert_row_limit(row_limit)
@@ -778,6 +790,7 @@ db_sql_query <- function(
     row_limit = if (!is.null(row_limit)) max(1, row_limit),
     byte_limit = byte_limit,
     wait_timeout = wait_timeout,
+    poll_timeout = poll_timeout,
     disposition = disposition,
     format = format,
     host = host,

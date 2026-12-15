@@ -1834,3 +1834,59 @@ test_that("a staging cleanup failure preserves the original insert failure", {
     "Could not drop staging table .*brickster_stage_"
   )
 })
+
+test_that("DBI deadlines stop polling after a slow submission and leave default writes unlimited", {
+  con <- make_dbi_test_con(show_progress = FALSE)
+  state <- new.env(parent = emptyenv())
+  state$time <- 0
+  state$polls <- 0L
+  local_mocked_bindings(
+    db_poll_time = function() state$time,
+    db_sql_exec_query = function(...) {
+      state$time <- state$time + 5
+      list(statement_id = "sql-1", status = list(state = "PENDING"))
+    },
+    db_sql_exec_status = function(...) {
+      state$polls <- state$polls + 1L
+      list(statement_id = "sql-1", status = list(state = "SUCCEEDED"))
+    },
+    .package = "brickster"
+  )
+  expect_error(dbGetQuery(con, "SELECT 1", poll_timeout = 1), "sql-1.*PENDING")
+  expect_error(dbExecute(con, "DELETE FROM t", poll_timeout = 1), "sql-1.*PENDING")
+  expect_error(dbSendStatement(con, "DELETE FROM t", poll_timeout = 1), "sql-1.*PENDING")
+  expect_identical(state$polls, 0L)
+  expect_true(dbWriteTable(con, "t", data.frame(id = 1L), overwrite = TRUE))
+  expect_identical(state$polls, 1L)
+})
+
+test_that("metadata and fetch timeouts keep the same result available to resume", {
+  con <- make_dbi_test_con(disposition = "INLINE", show_progress = FALSE)
+  response <- make_inline_test_result()$response
+  state <- new.env(parent = emptyenv())
+  state$time <- 0
+  state$submits <- 0L
+  local_mocked_bindings(
+    db_poll_time = function() state$time,
+    db_sql_exec_query = function(...) {
+      state$submits <- state$submits + 1L
+      list(statement_id = response$statement_id)
+    },
+    db_sql_exec_status = function(statement_id, ...) {
+      expect_identical(statement_id, response$statement_id)
+      state$time <- state$time + 2
+      if (state$time > 4) return(response)
+      list(status = list(state = "RUNNING"))
+    },
+    .package = "brickster"
+  )
+  res <- dbSendQuery(con, "SELECT id, label FROM t")
+  withr::defer(dbClearResult(res))
+  expect_error(dbColumnInfo(res, poll_timeout = 1), "stmt-inline.*RUNNING")
+  expect_error(dbFetch(res, 1, poll_timeout = 1), "stmt-inline.*RUNNING")
+  expect_true(dbIsValid(res))
+  expect_false(dbHasCompleted(res))
+  expect_equal(dbGetRowCount(res), 0)
+  expect_identical(dbFetch(res, 1, poll_timeout = 5)$id, "0")
+  expect_identical(state$submits, 1L)
+})
