@@ -36,8 +36,9 @@ copy_to(
 
 - temporary:
 
-  Use `FALSE` to create a persistent table. The SQL Statement Execution
-  API does not support the default `TRUE` for temporary tables.
+  Use `FALSE` for a persistent table. The default `TRUE` raises an error
+  because the returned table reference would use a new SQL session and
+  could not access the temporary table.
 
 - ...:
 

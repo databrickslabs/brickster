@@ -65,7 +65,7 @@
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
-<dd><p>Table name as AsIs object (from I())</p></dd>
+<dd><p>A table name wrapped in <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code>.</p></dd>
 
 
 <dt id="arg-fields">fields<a class="anchor" aria-label="anchor" href="#arg-fields"></a></dt>
@@ -77,16 +77,33 @@
 
 
 <dt id="arg-row-names">row.names<a class="anchor" aria-label="anchor" href="#arg-row-names"></a></dt>
-<dd><p>Ignored (included for DBI compatibility)</p></dd>
+<dd><p>Ignored. Included for DBI compatibility.</p></dd>
 
 
 <dt id="arg-temporary">temporary<a class="anchor" aria-label="anchor" href="#arg-temporary"></a></dt>
-<dd><p>If <code>TRUE</code>, create temporary table (NOT SUPPORTED - will error)</p></dd>
+<dd><p>Use <code>FALSE</code> for a persistent table. Separate calls on the
+same connection do not share a SQL session. To use a temporary table,
+create and query it in a single script with <code><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">DBI::dbGetQuery()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>TRUE</code> invisibly on success</p>
+    </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p>Other DBI table writes:
+<code><a href="dbAppendTable-DatabricksConnection-Id-data.frame-method.html">dbAppendTable,DatabricksConnection,Id,data.frame-method</a></code>,
+<code><a href="dbAppendTable-DatabricksConnection-character-data.frame-method.html">dbAppendTable,DatabricksConnection,character,data.frame-method</a></code>,
+<code><a href="dbCreateTable-DatabricksConnection-Id-method.html">dbCreateTable,DatabricksConnection,Id-method</a></code>,
+<code><a href="dbCreateTable-DatabricksConnection-character-method.html">dbCreateTable,DatabricksConnection,character-method</a></code>,
+<code><a href="dbDataType-DatabricksConnection-method.html">dbDataType,DatabricksConnection-method</a></code>,
+<code><a href="dbRemoveTable-DatabricksConnection-AsIs-method.html">dbRemoveTable,DatabricksConnection,AsIs-method</a></code>,
+<code><a href="dbRemoveTable-DatabricksConnection-Id-method.html">dbRemoveTable,DatabricksConnection,Id-method</a></code>,
+<code><a href="dbRemoveTable-DatabricksConnection-character-method.html">dbRemoveTable,DatabricksConnection,character-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-AsIs-data.frame-method.html">dbWriteTable,DatabricksConnection,AsIs,data.frame-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-Id-data.frame-method.html">dbWriteTable,DatabricksConnection,Id,data.frame-method</a></code>,
+<code><a href="dbWriteTable-DatabricksConnection-character-data.frame-method.html">dbWriteTable,DatabricksConnection,character,data.frame-method</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

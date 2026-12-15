@@ -48,6 +48,12 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
 <ul><li>
+<code><a href="https://dbi.r-dbi.org/reference/dbCreateTable.html" class="external-link">dbCreateTable()</a></code> and <code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable()</a></code> now explain why <code>temporary = TRUE</code> fails across requests and how to use a temporary table in one <code><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">dbGetQuery()</a></code> call.</li>
+<li>
+<code><a href="https://dbi.r-dbi.org/reference/dbListTables.html" class="external-link">dbListTables()</a></code> quotes catalog and schema names separately, so names containing hyphens work.</li>
+<li>
+<code><a href="https://dbi.r-dbi.org/reference/dbListFields.html" class="external-link">dbListFields()</a></code> uses the same zero-row inline query for <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">DBI::Id()</a></code> as for character table names.</li>
+<li>
 <code><a href="../reference/db_sql_query.html">db_sql_query()</a></code> and DBI methods that wait for SQL completion accept <code>poll_timeout</code> in seconds. The default remains unlimited. A timeout stops local polling and reports the statement ID.</li>
 <li>
 <code><a href="../reference/db_context_command_run.html">db_context_command_run()</a></code> requires exactly one of <code>command</code> and <code>command_file</code>.</li>

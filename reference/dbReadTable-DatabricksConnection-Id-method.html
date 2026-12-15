@@ -65,16 +65,24 @@
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
-<dd><p>Table name as Id object</p></dd>
+<dd><p>A <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">DBI::Id()</a></code> with the components of the table name.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments passed to dbGetQuery</p></dd>
+<dd><p>Additional arguments passed to <code><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">DBI::dbGetQuery()</a></code>.
+To limit rows, supply <code>name</code> explicitly so R does not partially match
+<code>n</code> to <code>name</code>, as in <code>dbReadTable(conn, name = "orders", n = 100)</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data.frame with table contents</p>
+    </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p>Other DBI table reads:
+<code><a href="dbReadTable-DatabricksConnection-AsIs-method.html">dbReadTable,DatabricksConnection,AsIs-method</a></code>,
+<code><a href="dbReadTable-DatabricksConnection-character-method.html">dbReadTable,DatabricksConnection,character-method</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

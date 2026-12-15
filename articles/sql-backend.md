@@ -362,9 +362,11 @@ top_zipz <- trips_summary |>
 
 ## Writing Data
 
-A key difference is that temporary tables are not supported - this makes
-functions like `copy_to` only usable when specifying `temporary` as
-`FALSE` which will use `dbWriteTable` to create a table.
+Each SQL request starts a separate session, even when you reuse `con`.
+Use `temporary = FALSE` with
+[`copy_to()`](https://dplyr.tidyverse.org/reference/copy_to.html) so
+later calls can access the table. This creates a persistent table that
+remains until you drop it.
 
 ``` r
 
@@ -377,13 +379,42 @@ iris_remote <- copy_to(
 )
 ```
 
+## Temporary tables
+
+Databricks SQL supports [session-scoped temporary
+tables](https://docs.databricks.com/aws/en/tables/temporary-tables). A
+temporary table or view created with
+[`dbExecute()`](https://dbi.r-dbi.org/reference/dbExecute.html) is
+unavailable to the next
+[`dbGetQuery()`](https://dbi.r-dbi.org/reference/dbGetQuery.html) call.
+For this reason,
+[`dbCreateTable()`](https://dbi.r-dbi.org/reference/dbCreateTable.html)
+and
+[`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)
+reject `temporary = TRUE`.
+
+To use a temporary table, submit the whole script in one call. The final
+`SELECT` returns the result to R.
+
+``` r
+
+DBI::dbGetQuery(con, "
+  BEGIN
+    CREATE TEMP TABLE daily_counts AS
+      SELECT day, count(*) AS n
+      FROM VALUES (1), (1), (2) AS visits(day)
+      GROUP BY day;
+    SELECT day, n FROM daily_counts ORDER BY day;
+  END
+")
+```
+
 ## Connection Management
 
-The connection for the `DatabricksSQL` driver is different to other
-[DBI](https://dbi.r-dbi.org) backends as it doesn’t have a persistent
-session (it’s all just API calls). This means calling `dbDisconnect`
-serves no purpose when it comes to freeing resources on the SQL
-warehouse.
+There is no persistent warehouse session to close.
+[`dbDisconnect()`](https://dbi.r-dbi.org/reference/dbDisconnect.html)
+returns `TRUE` invisibly and leaves the warehouse and persistent tables
+unchanged.
 
 ## `{WebR}` Support
 

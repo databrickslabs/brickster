@@ -707,10 +707,12 @@ Standard DBI interface for Databricks SQL warehouses
   : Check if connection is valid
 - [`dbListFields(`*`<DatabricksConnection>`*`,`*`<AsIs>`*`)`](https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-AsIs-method.md)
   : List column names of a Databricks table (AsIs method)
+- [`dbListFields(`*`<DatabricksConnection>`*`,`*`<Id>`*`)`](https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-Id-method.md)
+  : List column names of a Databricks table (Id method)
 - [`dbListFields(`*`<DatabricksConnection>`*`,`*`<character>`*`)`](https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-character-method.md)
   : List column names of a Databricks table
 - [`dbListTables(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/dbListTables-DatabricksConnection-method.md)
-  : List tables in Databricks catalog/schema
+  : List tables in the connection's catalog and schema
 - [`dbQuoteIdentifier(`*`<DatabricksConnection>`*`,`*`<Id>`*`)`](https://databrickslabs.github.io/brickster/reference/dbQuoteIdentifier-DatabricksConnection-Id-method.md)
   : Quote complex identifiers (schema.table)
 - [`dbQuoteIdentifier(`*`<DatabricksConnection>`*`,`*`<SQL>`*`)`](https://databrickslabs.github.io/brickster/reference/dbQuoteIdentifier-DatabricksConnection-SQL-method.md)
@@ -736,11 +738,11 @@ Standard DBI interface for Databricks SQL warehouses
 - [`dbSendStatement(`*`<DatabricksConnection>`*`,`*`<character>`*`)`](https://databrickslabs.github.io/brickster/reference/dbSendStatement-DatabricksConnection-character-method.md)
   : Send statement to Databricks
 - [`dbWriteTable(`*`<DatabricksConnection>`*`,`*`<AsIs>`*`,`*`<data.frame>`*`)`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-AsIs-data.frame-method.md)
-  : Write table to Databricks (AsIs name signature)
+  : Write a data frame to a Databricks table (AsIs method)
 - [`dbWriteTable(`*`<DatabricksConnection>`*`,`*`<Id>`*`,`*`<data.frame>`*`)`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-Id-data.frame-method.md)
-  : Write a data frame to Databricks table (Id method)
+  : Write a data frame to a Databricks table (Id method)
 - [`dbWriteTable(`*`<DatabricksConnection>`*`,`*`<character>`*`,`*`<data.frame>`*`)`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-character-data.frame-method.md)
-  : Write a data frame to Databricks table
+  : Write a data frame to a Databricks table
 - [`db_collect(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/db_collect.DatabricksConnection.md)
   : Collect query results with proper progress timing for Databricks
 - [`dbplyr_edition(`*`<DatabricksConnection>`*`)`](https://databrickslabs.github.io/brickster/reference/dbplyr_edition.DatabricksConnection.md)

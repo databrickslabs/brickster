@@ -428,10 +428,10 @@ locally.</p>
 <div class="section level2">
 <h2 id="writing-data-1">Writing Data<a class="anchor" aria-label="anchor" href="#writing-data-1"></a>
 </h2>
-<p>A key difference is that temporary tables are not supported - this
-makes functions like <code>copy_to</code> only usable when specifying
-<code>temporary</code> as <code>FALSE</code> which will use
-<code>dbWriteTable</code> to create a table.</p>
+<p>Each SQL request starts a separate session, even when you reuse
+<code>con</code>. Use <code>temporary = FALSE</code> with
+<code><a href="https://dplyr.tidyverse.org/reference/copy_to.html" class="external-link">copy_to()</a></code> so later calls can access the table. This creates
+a persistent table that remains until you drop it.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">iris_remote</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/copy_to.html" class="external-link">copy_to</a></span><span class="op">(</span></span>
 <span>  <span class="va">con</span>,</span>
@@ -442,13 +442,33 @@ makes functions like <code>copy_to</code> only usable when specifying
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="temporary-tables">Temporary tables<a class="anchor" aria-label="anchor" href="#temporary-tables"></a>
+</h2>
+<p>Databricks SQL supports <a href="https://docs.databricks.com/aws/en/tables/temporary-tables" class="external-link">session-scoped
+temporary tables</a>. A temporary table or view created with
+<code><a href="https://dbi.r-dbi.org/reference/dbExecute.html" class="external-link">dbExecute()</a></code> is unavailable to the next
+<code><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">dbGetQuery()</a></code> call. For this reason,
+<code><a href="https://dbi.r-dbi.org/reference/dbCreateTable.html" class="external-link">dbCreateTable()</a></code> and <code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable()</a></code> reject
+<code>temporary = TRUE</code>.</p>
+<p>To use a temporary table, submit the whole script in one call. The
+final <code>SELECT</code> returns the result to R.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">dbGetQuery</a></span><span class="op">(</span><span class="va">con</span>, <span class="st">"</span></span>
+<span><span class="st">  BEGIN</span></span>
+<span><span class="st">    CREATE TEMP TABLE daily_counts AS</span></span>
+<span><span class="st">      SELECT day, count(*) AS n</span></span>
+<span><span class="st">      FROM VALUES (1), (1), (2) AS visits(day)</span></span>
+<span><span class="st">      GROUP BY day;</span></span>
+<span><span class="st">    SELECT day, n FROM daily_counts ORDER BY day;</span></span>
+<span><span class="st">  END</span></span>
+<span><span class="st">"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="connection-management">Connection Management<a class="anchor" aria-label="anchor" href="#connection-management"></a>
 </h2>
-<p>The connection for the <code>DatabricksSQL</code> driver is different
-to other <a href="https://dbi.r-dbi.org" class="external-link">DBI</a> backends as it doesn’t have a persistent
-session (it’s all just API calls). This means calling
-<code>dbDisconnect</code> serves no purpose when it comes to freeing
-resources on the SQL warehouse.</p>
+<p>There is no persistent warehouse session to close.
+<code><a href="https://dbi.r-dbi.org/reference/dbDisconnect.html" class="external-link">dbDisconnect()</a></code> returns <code>TRUE</code> invisibly and
+leaves the warehouse and persistent tables unchanged.</p>
 </div>
 <div class="section level2">
 <h2 id="webr-support">

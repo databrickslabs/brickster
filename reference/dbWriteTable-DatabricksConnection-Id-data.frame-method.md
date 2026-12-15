@@ -1,6 +1,6 @@
-# Write a data frame to Databricks table (Id method)
+# Write a data frame to a Databricks table (Id method)
 
-Write a data frame to Databricks table (Id method)
+Write a data frame to a Databricks table (Id method)
 
 ## Usage
 
@@ -29,7 +29,8 @@ dbWriteTable(
 
 - name:
 
-  Table name as Id object
+  A [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) with the
+  components of the table name.
 
 - value:
 
@@ -48,7 +49,9 @@ dbWriteTable(
   `field.types`, this first loads a managed staging table in the same
   schema and replaces the target with a `DEEP CLONE`. This requires
   table creation privileges, clone support and extra storage. The
-  staging table is dropped on exit.
+  staging table inherits schema access. Readers with inherited
+  privileges may see rows without the destination's filters or masks.
+  Cleanup runs on exit and warns with the table name if it fails.
 
 - append:
 
@@ -56,11 +59,16 @@ dbWriteTable(
 
 - row.names:
 
-  If `TRUE`, preserve row names as a column
+  If `TRUE`, store row names in `row_names` for a
+  [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) and
+  `.row_names` for other names.
 
 - temporary:
 
-  If `TRUE`, create temporary table (NOT SUPPORTED - will error)
+  Use `FALSE` for a persistent table. Separate calls on the same
+  connection do not share a SQL session. To use a temporary table,
+  create and query it in a single script with
+  [`DBI::dbGetQuery()`](https://dbi.r-dbi.org/reference/dbGetQuery.html).
 
 - field.types:
 
@@ -73,7 +81,8 @@ dbWriteTable(
 
 - staging_volume:
 
-  Optional volume path for large dataset staging
+  Unity Catalog volume path for Parquet staging. Defaults to the
+  connection's volume. Required above 50,000 rows.
 
 - show_progress:
 
@@ -93,6 +102,12 @@ dbWriteTable(
 Other DBI table writes:
 [`dbAppendTable,DatabricksConnection,Id,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbAppendTable-DatabricksConnection-Id-data.frame-method.md),
 [`dbAppendTable,DatabricksConnection,character,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbAppendTable-DatabricksConnection-character-data.frame-method.md),
+[`dbCreateTable,DatabricksConnection,AsIs-method`](https://databrickslabs.github.io/brickster/reference/dbCreateTable-DatabricksConnection-AsIs-method.md),
+[`dbCreateTable,DatabricksConnection,Id-method`](https://databrickslabs.github.io/brickster/reference/dbCreateTable-DatabricksConnection-Id-method.md),
+[`dbCreateTable,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbCreateTable-DatabricksConnection-character-method.md),
 [`dbDataType,DatabricksConnection-method`](https://databrickslabs.github.io/brickster/reference/dbDataType-DatabricksConnection-method.md),
+[`dbRemoveTable,DatabricksConnection,AsIs-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-AsIs-method.md),
+[`dbRemoveTable,DatabricksConnection,Id-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-Id-method.md),
+[`dbRemoveTable,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-character-method.md),
 [`dbWriteTable,DatabricksConnection,AsIs,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-AsIs-data.frame-method.md),
 [`dbWriteTable,DatabricksConnection,character,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-character-data.frame-method.md)

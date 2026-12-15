@@ -73,7 +73,9 @@
 
 
 <dt id="arg-temporary">temporary<a class="anchor" aria-label="anchor" href="#arg-temporary"></a></dt>
-<dd><p>Whether the object should be temporary (default: <code>TRUE</code>)</p></dd>
+<dd><p>Generate SQL for a temporary view (<code>TRUE</code>) or a persistent
+table (<code>FALSE</code>). A temporary view is only visible in the script that
+creates it. Use <code>FALSE</code> to access the table in later calls.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

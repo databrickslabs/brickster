@@ -84,8 +84,9 @@
 
 
 <dt id="arg-temporary">temporary<a class="anchor" aria-label="anchor" href="#arg-temporary"></a></dt>
-<dd><p>Use <code>FALSE</code> to create a persistent table. The SQL Statement
-Execution API does not support the default <code>TRUE</code> for temporary tables.</p></dd>
+<dd><p>Use <code>FALSE</code> for a persistent table. The default <code>TRUE</code>
+raises an error because the returned table reference would use a new SQL
+session and could not access the temporary table.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

@@ -25,7 +25,9 @@ sql_query_save(con, sql, name, temporary = TRUE, ...)
 
 - temporary:
 
-  Whether the object should be temporary (default: `TRUE`)
+  Generate SQL for a temporary view (`TRUE`) or a persistent table
+  (`FALSE`). A temporary view is only visible in the script that creates
+  it. Use `FALSE` to access the table in later calls.
 
 - ...:
 

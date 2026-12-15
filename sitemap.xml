@@ -58,6 +58,7 @@
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbIsValid-DatabricksConnection-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbIsValid-DatabricksResult-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-AsIs-method.html</loc></url>
+<url><loc>https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-Id-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-character-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbListTables-DatabricksConnection-method.html</loc></url>
 <url><loc>https://databrickslabs.github.io/brickster/reference/dbQuoteIdentifier-DatabricksConnection-Id-method.html</loc></url>

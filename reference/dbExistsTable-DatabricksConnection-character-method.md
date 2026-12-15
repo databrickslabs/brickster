@@ -17,9 +17,11 @@ dbExistsTable(conn, name, ...)
 
 - name:
 
-  Table name to check. Use `schema.table`, `catalog.schema.table` or
-  [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) for a qualified
-  table name.
+  A table name, `schema.table` or `catalog.schema.table`. Use
+  [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) for literal
+  dots in a component or
+  [`DBI::SQL()`](https://dbi.r-dbi.org/reference/SQL.html) for an
+  already quoted table name.
 
 - ...:
 
@@ -29,3 +31,13 @@ dbExistsTable(conn, name, ...)
 
 `TRUE` if the table exists or `FALSE` if the warehouse reports a missing
 table or view. Other errors, including permission failures, propagate.
+
+## See also
+
+Other DBI table metadata:
+[`dbExistsTable,DatabricksConnection,AsIs-method`](https://databrickslabs.github.io/brickster/reference/dbExistsTable-DatabricksConnection-AsIs-method.md),
+[`dbExistsTable,DatabricksConnection,Id-method`](https://databrickslabs.github.io/brickster/reference/dbExistsTable-DatabricksConnection-Id-method.md),
+[`dbListFields,DatabricksConnection,AsIs-method`](https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-AsIs-method.md),
+[`dbListFields,DatabricksConnection,Id-method`](https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-Id-method.md),
+[`dbListFields,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbListFields-DatabricksConnection-character-method.md),
+[`dbListTables,DatabricksConnection-method`](https://databrickslabs.github.io/brickster/reference/dbListTables-DatabricksConnection-method.md)

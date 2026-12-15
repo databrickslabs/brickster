@@ -2,6 +2,20 @@
 
 ## brickster (development version)
 
+- [`dbCreateTable()`](https://dbi.r-dbi.org/reference/dbCreateTable.html)
+  and
+  [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)
+  now explain why `temporary = TRUE` fails across requests and how to
+  use a temporary table in one
+  [`dbGetQuery()`](https://dbi.r-dbi.org/reference/dbGetQuery.html)
+  call.
+- [`dbListTables()`](https://dbi.r-dbi.org/reference/dbListTables.html)
+  quotes catalog and schema names separately, so names containing
+  hyphens work.
+- [`dbListFields()`](https://dbi.r-dbi.org/reference/dbListFields.html)
+  uses the same zero-row inline query for
+  [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) as for
+  character table names.
 - [`db_sql_query()`](https://databrickslabs.github.io/brickster/reference/db_sql_query.md)
   and DBI methods that wait for SQL completion accept `poll_timeout` in
   seconds. The default remains unlimited. A timeout stops local polling

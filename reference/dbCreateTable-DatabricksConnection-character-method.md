@@ -17,7 +17,11 @@ dbCreateTable(conn, name, fields, ..., row.names = NULL, temporary = FALSE)
 
 - name:
 
-  Table name to create
+  A table name, `schema.table` or `catalog.schema.table`. Use
+  [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) for literal
+  dots in a component or
+  [`DBI::SQL()`](https://dbi.r-dbi.org/reference/SQL.html) for an
+  already quoted table name.
 
 - fields:
 
@@ -29,12 +33,30 @@ dbCreateTable(conn, name, fields, ..., row.names = NULL, temporary = FALSE)
 
 - row.names:
 
-  Ignored (included for DBI compatibility)
+  Ignored. Included for DBI compatibility.
 
 - temporary:
 
-  If `TRUE`, create temporary table (NOT SUPPORTED - will error)
+  Use `FALSE` for a persistent table. Separate calls on the same
+  connection do not share a SQL session. To use a temporary table,
+  create and query it in a single script with
+  [`DBI::dbGetQuery()`](https://dbi.r-dbi.org/reference/dbGetQuery.html).
 
 ## Value
 
 `TRUE` invisibly on success
+
+## See also
+
+Other DBI table writes:
+[`dbAppendTable,DatabricksConnection,Id,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbAppendTable-DatabricksConnection-Id-data.frame-method.md),
+[`dbAppendTable,DatabricksConnection,character,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbAppendTable-DatabricksConnection-character-data.frame-method.md),
+[`dbCreateTable,DatabricksConnection,AsIs-method`](https://databrickslabs.github.io/brickster/reference/dbCreateTable-DatabricksConnection-AsIs-method.md),
+[`dbCreateTable,DatabricksConnection,Id-method`](https://databrickslabs.github.io/brickster/reference/dbCreateTable-DatabricksConnection-Id-method.md),
+[`dbDataType,DatabricksConnection-method`](https://databrickslabs.github.io/brickster/reference/dbDataType-DatabricksConnection-method.md),
+[`dbRemoveTable,DatabricksConnection,AsIs-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-AsIs-method.md),
+[`dbRemoveTable,DatabricksConnection,Id-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-Id-method.md),
+[`dbRemoveTable,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-character-method.md),
+[`dbWriteTable,DatabricksConnection,AsIs,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-AsIs-data.frame-method.md),
+[`dbWriteTable,DatabricksConnection,Id,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-Id-data.frame-method.md),
+[`dbWriteTable,DatabricksConnection,character,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-character-data.frame-method.md)

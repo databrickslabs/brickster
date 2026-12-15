@@ -17,7 +17,8 @@ dbAppendTable(conn, name, value, ..., row.names = FALSE)
 
 - name:
 
-  Table name as Id object
+  A [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) with the
+  components of the table name.
 
 - value:
 
@@ -32,11 +33,14 @@ dbAppendTable(conn, name, value, ..., row.names = FALSE)
 
 - ...:
 
-  Additional arguments
+  Additional arguments passed to
+  [`DBI::dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html).
 
 - row.names:
 
-  If `TRUE`, preserve row names as a column
+  If `TRUE`, store row names in `row_names` for a
+  [`DBI::Id()`](https://dbi.r-dbi.org/reference/Id.html) and
+  `.row_names` for other names.
 
 ## Value
 
@@ -46,7 +50,13 @@ dbAppendTable(conn, name, value, ..., row.names = FALSE)
 
 Other DBI table writes:
 [`dbAppendTable,DatabricksConnection,character,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbAppendTable-DatabricksConnection-character-data.frame-method.md),
+[`dbCreateTable,DatabricksConnection,AsIs-method`](https://databrickslabs.github.io/brickster/reference/dbCreateTable-DatabricksConnection-AsIs-method.md),
+[`dbCreateTable,DatabricksConnection,Id-method`](https://databrickslabs.github.io/brickster/reference/dbCreateTable-DatabricksConnection-Id-method.md),
+[`dbCreateTable,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbCreateTable-DatabricksConnection-character-method.md),
 [`dbDataType,DatabricksConnection-method`](https://databrickslabs.github.io/brickster/reference/dbDataType-DatabricksConnection-method.md),
+[`dbRemoveTable,DatabricksConnection,AsIs-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-AsIs-method.md),
+[`dbRemoveTable,DatabricksConnection,Id-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-Id-method.md),
+[`dbRemoveTable,DatabricksConnection,character-method`](https://databrickslabs.github.io/brickster/reference/dbRemoveTable-DatabricksConnection-character-method.md),
 [`dbWriteTable,DatabricksConnection,AsIs,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-AsIs-data.frame-method.md),
 [`dbWriteTable,DatabricksConnection,Id,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-Id-data.frame-method.md),
 [`dbWriteTable,DatabricksConnection,character,data.frame-method`](https://databrickslabs.github.io/brickster/reference/dbWriteTable-DatabricksConnection-character-data.frame-method.md)

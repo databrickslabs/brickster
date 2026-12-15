@@ -65,7 +65,7 @@
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
-<dd><p>Table name as Id object</p></dd>
+<dd><p>A <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">DBI::Id()</a></code> with the components of the table name.</p></dd>
 
 
 <dt id="arg-value">value<a class="anchor" aria-label="anchor" href="#arg-value"></a></dt>
@@ -79,11 +79,12 @@ the table. Appends use the destination schema to order struct fields.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments</p></dd>
+<dd><p>Additional arguments passed to <code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">DBI::dbWriteTable()</a></code>.</p></dd>
 
 
 <dt id="arg-row-names">row.names<a class="anchor" aria-label="anchor" href="#arg-row-names"></a></dt>
-<dd><p>If <code>TRUE</code>, preserve row names as a column</p></dd>
+<dd><p>If <code>TRUE</code>, store row names in <code>row_names</code> for a
+<code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">DBI::Id()</a></code> and <code>.row_names</code> for other names.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -94,7 +95,13 @@ the table. Appends use the destination schema to order struct fields.</p></dd>
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p>Other DBI table writes:
 <code><a href="dbAppendTable-DatabricksConnection-character-data.frame-method.html">dbAppendTable,DatabricksConnection,character,data.frame-method</a></code>,
+<code><a href="dbCreateTable-DatabricksConnection-AsIs-method.html">dbCreateTable,DatabricksConnection,AsIs-method</a></code>,
+<code><a href="dbCreateTable-DatabricksConnection-Id-method.html">dbCreateTable,DatabricksConnection,Id-method</a></code>,
+<code><a href="dbCreateTable-DatabricksConnection-character-method.html">dbCreateTable,DatabricksConnection,character-method</a></code>,
 <code><a href="dbDataType-DatabricksConnection-method.html">dbDataType,DatabricksConnection-method</a></code>,
+<code><a href="dbRemoveTable-DatabricksConnection-AsIs-method.html">dbRemoveTable,DatabricksConnection,AsIs-method</a></code>,
+<code><a href="dbRemoveTable-DatabricksConnection-Id-method.html">dbRemoveTable,DatabricksConnection,Id-method</a></code>,
+<code><a href="dbRemoveTable-DatabricksConnection-character-method.html">dbRemoveTable,DatabricksConnection,character-method</a></code>,
 <code><a href="dbWriteTable-DatabricksConnection-AsIs-data.frame-method.html">dbWriteTable,DatabricksConnection,AsIs,data.frame-method</a></code>,
 <code><a href="dbWriteTable-DatabricksConnection-Id-data.frame-method.html">dbWriteTable,DatabricksConnection,Id,data.frame-method</a></code>,
 <code><a href="dbWriteTable-DatabricksConnection-character-data.frame-method.html">dbWriteTable,DatabricksConnection,character,data.frame-method</a></code></p></div>

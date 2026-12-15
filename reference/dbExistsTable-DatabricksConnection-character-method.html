@@ -65,8 +65,9 @@
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
-<dd><p>Table name to check. Use <code>schema.table</code>, <code>catalog.schema.table</code>
-or <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">DBI::Id()</a></code> for a qualified table name.</p></dd>
+<dd><p>A table name, <code>schema.table</code> or <code>catalog.schema.table</code>.
+Use <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link">DBI::Id()</a></code> for literal dots in a component or <code><a href="https://dbi.r-dbi.org/reference/SQL.html" class="external-link">DBI::SQL()</a></code> for
+an already quoted table name.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -77,6 +78,16 @@ or <code><a href="https://dbi.r-dbi.org/reference/Id.html" class="external-link"
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>TRUE</code> if the table exists or <code>FALSE</code> if the warehouse reports a
 missing table or view. Other errors, including permission failures, propagate.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p>Other DBI table metadata:
+<code><a href="dbExistsTable-DatabricksConnection-AsIs-method.html">dbExistsTable,DatabricksConnection,AsIs-method</a></code>,
+<code><a href="dbExistsTable-DatabricksConnection-Id-method.html">dbExistsTable,DatabricksConnection,Id-method</a></code>,
+<code><a href="dbListFields-DatabricksConnection-AsIs-method.html">dbListFields,DatabricksConnection,AsIs-method</a></code>,
+<code><a href="dbListFields-DatabricksConnection-Id-method.html">dbListFields,DatabricksConnection,Id-method</a></code>,
+<code><a href="dbListFields-DatabricksConnection-character-method.html">dbListFields,DatabricksConnection,character-method</a></code>,
+<code><a href="dbListTables-DatabricksConnection-method.html">dbListTables,DatabricksConnection-method</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
