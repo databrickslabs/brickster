@@ -15,6 +15,16 @@ close_workspace(host = db_host())
   Databricks workspace URL, defaults to calling
   [`db_host()`](https://databrickslabs.github.io/brickster/reference/db_host.md).
 
+## Value
+
+The result of the RStudio connection observer callback, or `NULL` when
+the observer is unavailable.
+
+## See also
+
+Other Workspace Connection:
+[`open_workspace()`](https://databrickslabs.github.io/brickster/reference/open_workspace.md)
+
 ## Examples
 
 ``` r

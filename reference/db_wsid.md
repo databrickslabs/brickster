@@ -44,6 +44,9 @@ See vignette on authentication for more details.
 ## See also
 
 Other Databricks Authentication Helpers:
+[`db_current_cloud()`](https://databrickslabs.github.io/brickster/reference/db_current_cloud.md),
+[`db_current_user()`](https://databrickslabs.github.io/brickster/reference/db_current_user.md),
+[`db_current_workspace_id()`](https://databrickslabs.github.io/brickster/reference/db_current_workspace_id.md),
 [`db_host()`](https://databrickslabs.github.io/brickster/reference/db_host.md),
 [`db_read_netrc()`](https://databrickslabs.github.io/brickster/reference/db_read_netrc.md),
 [`db_token()`](https://databrickslabs.github.io/brickster/reference/db_token.md)

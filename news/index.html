@@ -47,7 +47,11 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
-<ul><li>Empty or malformed JSON error responses preserve the HTTP status or the server’s response text.</li>
+<ul><li>
+<code>db_current_cloud(perform_request = FALSE)</code> returns a request without contacting the workspace. Cloud detection skips node types with missing instance families.</li>
+<li>Connections pane previews use the selected workspace’s credentials and preserve spaces and special characters in object names.</li>
+<li>Warehouse previews open directly without a workspace ID lookup.</li>
+<li>Empty or malformed JSON error responses preserve the HTTP status or the server’s response text.</li>
 <li>Recursive <code><a href="../reference/db_volume_dir_delete.html">db_volume_dir_delete()</a></code> stops on a failed child deletion and reports the original error.</li>
 <li>
 <code><a href="../reference/get_and_start_warehouse.html">get_and_start_warehouse()</a></code> reports failed starts, including a return to <code>STOPPED</code> after <code>STARTING</code>.</li>

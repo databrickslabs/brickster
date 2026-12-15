@@ -1,6 +1,6 @@
-# Detect Current Workspaces Cloud
+# Detect the Current Workspace's Cloud
 
-Detect Current Workspaces Cloud
+Detect the Current Workspace's Cloud
 
 ## Usage
 
@@ -27,4 +27,16 @@ db_current_cloud(host = db_host(), token = db_token(), perform_request = TRUE)
 
 ## Value
 
-String
+If `perform_request = TRUE`, one of `"aws"`, `"gcp"` or `"azure"`.
+Otherwise an `httr2_request` for the node types used to detect the
+cloud.
+
+## See also
+
+Other Databricks Authentication Helpers:
+[`db_current_user()`](https://databrickslabs.github.io/brickster/reference/db_current_user.md),
+[`db_current_workspace_id()`](https://databrickslabs.github.io/brickster/reference/db_current_workspace_id.md),
+[`db_host()`](https://databrickslabs.github.io/brickster/reference/db_host.md),
+[`db_read_netrc()`](https://databrickslabs.github.io/brickster/reference/db_read_netrc.md),
+[`db_token()`](https://databrickslabs.github.io/brickster/reference/db_token.md),
+[`db_wsid()`](https://databrickslabs.github.io/brickster/reference/db_wsid.md)

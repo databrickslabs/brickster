@@ -15,7 +15,7 @@
 - [`db_current_workspace_id()`](https://databrickslabs.github.io/brickster/reference/db_current_workspace_id.md)
   : Detect Current Workspace ID
 - [`db_current_cloud()`](https://databrickslabs.github.io/brickster/reference/db_current_cloud.md)
-  : Detect Current Workspaces Cloud
+  : Detect the Current Workspace's Cloud
 
 ## Catalogs (Unity Catalog)
 
