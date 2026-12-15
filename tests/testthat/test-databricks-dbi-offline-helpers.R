@@ -344,7 +344,7 @@ test_that("dbCreateTable handles qualified names consistently and rejects tempor
 
   tables <- list("sales.new-order", I("sales.new-order"), DBI::Id(schema = "sales", table = "new-order"))
   purrr::walk(tables, function(name) {
-    expect_error(dbCreateTable(con, name, c(id = "INT"), temporary = TRUE), "Temporary tables")
+    expect_error(dbCreateTable(con, name, c(id = "INT"), temporary = TRUE), "separate SQL sessions")
     expect_invisible(dbCreateTable(con, name, c(id = "INT")))
   })
   expect_identical(state$sql, rep("CREATE TABLE `sales`.`new-order` (`id` INT)", 3L))
@@ -403,12 +403,26 @@ test_that("dbWriteTable validates user input", {
   )
   expect_error(
     dbWriteTable(con, "tbl", value, temporary = TRUE),
-    "Temporary tables are not supported"
+    "temporary = FALSE"
   )
   expect_error(
     dbWriteTable(con, "tbl", value[0, , drop = FALSE]),
     "Cannot write empty data frame"
   )
+})
+
+test_that("copy_to explains session scope before submitting a temporary write", {
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) stop("unexpected SQL submission"),
+    .package = "brickster"
+  )
+
+  err <- expect_error(
+    dplyr::copy_to(make_dbi_test_con(), data.frame(id = 1L), "orders"),
+    "separate SQL sessions"
+  )
+  expect_match(conditionMessage(err), "temporary = FALSE")
+  expect_match(conditionMessage(err), "dbGetQuery")
 })
 
 test_that("invalid field types fail before looking up or writing a table", {

@@ -813,11 +813,19 @@ setMethod(
   db_read_table
 )
 
+db_assert_persistent_table <- function(temporary) {
+  if (temporary) {
+    cli::cli_abort(c(
+      "Requests use separate SQL sessions, so a temporary table would be unavailable on the next call.",
+      "i" = "Use {.code temporary = FALSE} for a persistent table.",
+      "i" = "To use a temporary table, create and query it in one {.fn dbGetQuery} call."
+    ))
+  }
+}
+
 db_create_table <- function(conn, name, fields, ..., row.names = NULL, temporary = FALSE) {
   db_assert_valid_conn(conn)
-  if (temporary) {
-    cli::cli_abort("Temporary tables are not supported with the SQL Statement Execution API")
-  }
+  db_assert_persistent_table(temporary)
 
   quoted_name <- db_table_identifier(conn, name)
   fields_info <- db_prepare_create_table_fields(fields)
@@ -829,8 +837,9 @@ db_create_table <- function(conn, name, fields, ..., row.names = NULL, temporary
 #' @inheritParams dbExistsTable,DatabricksConnection,character-method
 #' @param fields Either a named character vector of types or a data frame
 #' @param row.names Ignored. Included for DBI compatibility.
-#' @param temporary Use `FALSE`. The SQL Statement Execution API does not
-#'   support temporary tables.
+#' @param temporary Use `FALSE` for a persistent table. Separate calls on the
+#'   same connection do not share a SQL session. To use a temporary table,
+#'   create and query it in a single script with [DBI::dbGetQuery()].
 #' @returns `TRUE` invisibly on success
 #' @family DBI table writes
 #' @export
@@ -1298,9 +1307,7 @@ db_write_table <- function(
   if (overwrite && append) {
     cli::cli_abort("Cannot specify both {.code overwrite = TRUE} and {.code append = TRUE}")
   }
-  if (temporary) {
-    cli::cli_abort("Temporary tables are not supported with the SQL Statement Execution API")
-  }
+  db_assert_persistent_table(temporary)
   if (nrow(value) == 0L) {
     cli::cli_abort("Cannot write empty data frame")
   }
@@ -1370,7 +1377,7 @@ db_write_table <- function(
 }
 
 #' Write a data frame to a Databricks table
-#' @inheritParams dbExistsTable,DatabricksConnection,character-method
+#' @inheritParams dbCreateTable,DatabricksConnection,character-method
 #' @param value Data frame to write. Inline writes store multi-column
 #'   matrices and lists of vectors as `ARRAY`, and data frame columns and
 #'   named list records as `STRUCT`. Use `NULL` for a missing array and
@@ -1388,8 +1395,6 @@ db_write_table <- function(
 #' @param append If `TRUE`, append to existing table
 #' @param row.names If `TRUE`, store row names in `row_names` for a
 #'   [DBI::Id()] and `.row_names` for other names.
-#' @param temporary Use `FALSE`. The SQL Statement Execution API does not
-#'   support temporary tables.
 #' @inheritParams db_write_table_volume
 #' @param staging_volume Unity Catalog volume path for Parquet staging.
 #'   Defaults to the connection's volume. Required above 50,000 rows.

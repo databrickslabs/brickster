@@ -17,8 +17,9 @@
 
 \item{row.names}{Ignored. Included for DBI compatibility.}
 
-\item{temporary}{Use \code{FALSE}. The SQL Statement Execution API does not
-support temporary tables.}
+\item{temporary}{Use \code{FALSE} for a persistent table. Separate calls on the
+same connection do not share a SQL session. To use a temporary table,
+create and query it in a single script with \code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}}.}
 }
 \value{
 \code{TRUE} invisibly on success

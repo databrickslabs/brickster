@@ -22,8 +22,9 @@
 
 \item{overwrite}{Whether to overwrite existing table/view}
 
-\item{temporary}{Use \code{FALSE} to create a persistent table. The SQL Statement
-Execution API does not support the default \code{TRUE} for temporary tables.}
+\item{temporary}{Use \code{FALSE} for a persistent table. The default \code{TRUE}
+raises an error because the returned table reference would use a new SQL
+session and could not access the temporary table.}
 
 \item{...}{Additional arguments passed to dbWriteTable}
 }

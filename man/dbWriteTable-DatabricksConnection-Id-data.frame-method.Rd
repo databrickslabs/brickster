@@ -44,8 +44,9 @@ Cleanup runs on exit and warns with the table name if it fails.}
 \item{row.names}{If \code{TRUE}, store row names in \code{row_names} for a
 \code{\link[DBI:Id]{DBI::Id()}} and \code{.row_names} for other names.}
 
-\item{temporary}{Use \code{FALSE}. The SQL Statement Execution API does not
-support temporary tables.}
+\item{temporary}{Use \code{FALSE} for a persistent table. Separate calls on the
+same connection do not share a SQL session. To use a temporary table,
+create and query it in a single script with \code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}}.}
 
 \item{field.types}{Named character vector of SQL types for columns when
 creating or replacing a table. Unspecified columns use \code{\link[DBI:dbDataType]{DBI::dbDataType()}}.
