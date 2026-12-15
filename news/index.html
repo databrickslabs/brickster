@@ -47,7 +47,10 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
-<ul><li>
+<ul><li>dbplyr’s <code><a href="https://rdrr.io/r/stats/weighted.mean.html" class="external-link">weighted.mean()</a></code> now works in <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code> and respects the selected window frame.</li>
+<li>
+<code><a href="https://rdrr.io/r/stats/weighted.mean.html" class="external-link">weighted.mean()</a></code> uses double precision before multiplication and returns SQL <code>NULL</code> when the total weight is zero.</li>
+<li>
 <code><a href="https://dbi.r-dbi.org/reference/dbCreateTable.html" class="external-link">dbCreateTable()</a></code> and <code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">dbWriteTable()</a></code> now explain why <code>temporary = TRUE</code> fails across requests and how to use a temporary table in one <code><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">dbGetQuery()</a></code> call.</li>
 <li>
 <code><a href="https://dbi.r-dbi.org/reference/dbListTables.html" class="external-link">dbListTables()</a></code> quotes catalog and schema names separately, so names containing hyphens work.</li>

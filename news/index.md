@@ -2,6 +2,14 @@
 
 ## brickster (development version)
 
+- dbplyr’s
+  [`weighted.mean()`](https://rdrr.io/r/stats/weighted.mean.html) now
+  works in
+  [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) and
+  respects the selected window frame.
+- [`weighted.mean()`](https://rdrr.io/r/stats/weighted.mean.html) uses
+  double precision before multiplication and returns SQL `NULL` when the
+  total weight is zero.
 - [`dbCreateTable()`](https://dbi.r-dbi.org/reference/dbCreateTable.html)
   and
   [`dbWriteTable()`](https://dbi.r-dbi.org/reference/dbWriteTable.html)

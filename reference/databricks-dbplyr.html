@@ -61,6 +61,9 @@ values to subsequent rows in the group. Use <code><a href="https://dbplyr.tidyve
 unique ordering (including a tie-breaker where needed) for reproducible results.
 The translation collects and multiplies each cumulative prefix, so large
 partitions can be expensive.</p>
+<p><code>weighted.mean(x, w)</code> skips rows where <code>x</code> or <code>w</code> is SQL <code>NULL</code>. It returns
+<code>NULL</code> when there are no usable pairs or the weights sum to zero. In
+<code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code>, both sums use the same group and window frame.</p>
     </div>
 
   </main></div>

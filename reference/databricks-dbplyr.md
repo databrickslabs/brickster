@@ -12,3 +12,9 @@ in the group. Use
 with a unique ordering (including a tie-breaker where needed) for
 reproducible results. The translation collects and multiplies each
 cumulative prefix, so large partitions can be expensive.
+
+`weighted.mean(x, w)` skips rows where `x` or `w` is SQL `NULL`. It
+returns `NULL` when there are no usable pairs or the weights sum to
+zero. In
+[`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html), both
+sums use the same group and window frame.
