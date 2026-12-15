@@ -9,7 +9,7 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name as Id object}
+\item{name}{A \code{\link[DBI:Id]{DBI::Id()}} with the components of the table name.}
 
 \item{value}{Data frame to write. Inline writes store multi-column
 matrices and lists of vectors as \code{ARRAY}, and data frame columns and
@@ -19,9 +19,10 @@ scalars remain strings and lists of raw vectors remain binary. For
 all-singleton arrays, declare the column in \code{field.types} when creating
 the table. Appends use the destination schema to order struct fields.}
 
-\item{...}{Additional arguments}
+\item{...}{Additional arguments passed to \code{\link[DBI:dbWriteTable]{DBI::dbWriteTable()}}.}
 
-\item{row.names}{If \code{TRUE}, preserve row names as a column}
+\item{row.names}{If \code{TRUE}, store row names in \code{row_names} for a
+\code{\link[DBI:Id]{DBI::Id()}} and \code{.row_names} for other names.}
 }
 \value{
 \code{TRUE} invisibly on success
@@ -32,7 +33,13 @@ Append rows to an existing Databricks table (Id method)
 \seealso{
 Other DBI table writes:
 \code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbCreateTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbCreateTable,DatabricksConnection,Id-method}},
+\code{\link{dbCreateTable,DatabricksConnection,character-method}},
 \code{\link{dbDataType,DatabricksConnection-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,Id-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,character-method}},
 \code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
 \code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
 \code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}

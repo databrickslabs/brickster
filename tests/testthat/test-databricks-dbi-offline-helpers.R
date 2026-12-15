@@ -330,6 +330,26 @@ test_that("writes avoid redundant table lookups and preserve identifier componen
   expect_identical(state$sql[[3]], "INSERT INTO `c`.`s`.`t` (`a.b.c`, `tick``name`) VALUES (1, 'a')")
 })
 
+test_that("dbCreateTable handles qualified names consistently and rejects temporary tables", {
+  con <- make_dbi_test_con()
+  state <- new.env(parent = emptyenv())
+  state$sql <- character()
+  local_mocked_bindings(
+    dbExecute = function(conn, statement, ...) {
+      state$sql <- c(state$sql, statement)
+      0L
+    },
+    .package = "brickster"
+  )
+
+  tables <- list("sales.new-order", I("sales.new-order"), DBI::Id(schema = "sales", table = "new-order"))
+  purrr::walk(tables, function(name) {
+    expect_error(dbCreateTable(con, name, c(id = "INT"), temporary = TRUE), "separate SQL sessions")
+    expect_invisible(dbCreateTable(con, name, c(id = "INT")))
+  })
+  expect_identical(state$sql, rep("CREATE TABLE `sales`.`new-order` (`id` INT)", 3L))
+})
+
 test_that("dbCreateTable preserves non-syntactic field names and their declared types", {
   con <- make_dbi_test_con()
   local_mocked_bindings(
@@ -383,12 +403,26 @@ test_that("dbWriteTable validates user input", {
   )
   expect_error(
     dbWriteTable(con, "tbl", value, temporary = TRUE),
-    "Temporary tables are not supported"
+    "temporary = FALSE"
   )
   expect_error(
     dbWriteTable(con, "tbl", value[0, , drop = FALSE]),
     "Cannot write empty data frame"
   )
+})
+
+test_that("copy_to explains session scope before submitting a temporary write", {
+  local_mocked_bindings(
+    db_sql_exec_query = function(...) stop("unexpected SQL submission"),
+    .package = "brickster"
+  )
+
+  err <- expect_error(
+    dplyr::copy_to(make_dbi_test_con(), data.frame(id = 1L), "orders"),
+    "separate SQL sessions"
+  )
+  expect_match(conditionMessage(err), "temporary = FALSE")
+  expect_match(conditionMessage(err), "dbGetQuery")
 })
 
 test_that("invalid field types fail before looking up or writing a table", {
@@ -903,60 +937,27 @@ test_that("dbWriteTable handles row.names consistently for character and Id sign
   expect_identical(state$id_names, c("row_names", "x"))
 })
 
-test_that("dbListTables uses connection context when generating SQL", {
-  state <- new.env(parent = emptyenv())
-  state$sql <- character(0)
-
+test_that("dbListTables quotes catalog and schema as distinct identifiers", {
+  con <- make_dbi_test_con()
   local_mocked_bindings(
     dbGetQuery = function(conn, statement, ...) {
-      state$sql <- c(state$sql, statement)
-      if (grepl("test_catalog.test_schema", statement, fixed = TRUE)) {
-        return(data.frame(tableName = "t_a"))
-      }
-      if (grepl("schema_only$", statement)) {
-        return(data.frame(table_name = "t_b"))
-      }
-      data.frame(any_name = c("x", "y"))
+      switch(statement,
+        "SHOW TABLES IN `test-catalog`.`sales``schema`" = data.frame(tableName = "t_a"),
+        "SHOW TABLES IN `sales``schema`" = data.frame(table_name = "t_b"),
+        "SHOW TABLES" = data.frame(any_name = c("x", "y")),
+        stop("Unexpected statement: ", statement)
+      )
     },
     .package = "brickster"
   )
 
-  con <- make_dbi_test_con()
+  con@catalog <- "test-catalog"
+  con@schema <- "sales`schema"
   expect_identical(dbListTables(con), "t_a")
-
-  con_schema_only <- new(
-    "DatabricksConnection",
-    warehouse_id = "wh",
-    host = "host",
-    token = "token",
-    catalog = "",
-    schema = "schema_only",
-    staging_volume = "",
-    max_active_connections = 30,
-    fetch_timeout = 300,
-    show_progress = TRUE
-  )
-  expect_identical(dbListTables(con_schema_only), "t_b")
-
-  con_global <- new(
-    "DatabricksConnection",
-    warehouse_id = "wh",
-    host = "host",
-    token = "token",
-    catalog = "",
-    schema = "",
-    staging_volume = "",
-    max_active_connections = 30,
-    fetch_timeout = 300,
-    show_progress = TRUE
-  )
-  expect_identical(dbListTables(con_global), c("x", "y"))
-
-  expect_identical(state$sql, c(
-    "SHOW TABLES IN test_catalog.test_schema",
-    "SHOW TABLES IN schema_only",
-    "SHOW TABLES"
-  ))
+  con@catalog <- ""
+  expect_identical(dbListTables(con), "t_b")
+  con@schema <- ""
+  expect_identical(dbListTables(con), c("x", "y"))
 })
 
 test_that("dbListFields uses a zero-row query", {
@@ -965,10 +966,31 @@ test_that("dbListFields uses a zero-row query", {
       expect_identical(statement, "SELECT * FROM `t` LIMIT 0")
       tibble::tibble(id = integer())
     },
+    db_sql_exec_query = function(...) stop("Unexpected asynchronous query"),
     .package = "brickster"
   )
 
-  expect_identical(dbListFields(make_dbi_test_con(), "t"), "id")
+  con <- make_dbi_test_con()
+  purrr::walk(list("t", I("t"), DBI::Id(table = "t")), function(name) {
+    expect_identical(dbListFields(con, name), "id")
+  })
+})
+
+test_that("dbReadTable forwards preview limits for each table name type", {
+  con <- make_dbi_test_con()
+  local_mocked_bindings(
+    db_sql_query = function(statement, row_limit, ...) {
+      expect_identical(statement, "SELECT * FROM `sales`.`orders`")
+      expect_equal(row_limit, 2)
+      data.frame(id = seq_len(row_limit))
+    },
+    .package = "brickster"
+  )
+
+  tables <- list("sales.orders", I("sales.orders"), DBI::Id(schema = "sales", table = "orders"))
+  purrr::walk(tables, function(table) {
+    expect_identical(dbReadTable(con, name = table, n = 2)$id, 1:2)
+  })
 })
 
 test_that("dbRemoveTable and dbReadTable support character, Id, and AsIs inputs", {

@@ -9,7 +9,7 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name as AsIs object (from I())}
+\item{name}{A table name wrapped in \code{I()}.}
 
 \item{...}{Additional arguments (ignored)}
 }
@@ -20,3 +20,13 @@ missing table or view. Other errors, including permission failures, propagate.
 \description{
 Check if table exists (AsIs method)
 }
+\seealso{
+Other DBI table metadata:
+\code{\link{dbExistsTable,DatabricksConnection,Id-method}},
+\code{\link{dbExistsTable,DatabricksConnection,character-method}},
+\code{\link{dbListFields,DatabricksConnection,AsIs-method}},
+\code{\link{dbListFields,DatabricksConnection,Id-method}},
+\code{\link{dbListFields,DatabricksConnection,character-method}},
+\code{\link{dbListTables,DatabricksConnection-method}}
+}
+\concept{DBI table metadata}

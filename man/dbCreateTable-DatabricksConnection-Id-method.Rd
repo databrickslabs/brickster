@@ -9,15 +9,17 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name as Id object}
+\item{name}{A \code{\link[DBI:Id]{DBI::Id()}} with the components of the table name.}
 
 \item{fields}{Either a named character vector of types or a data frame}
 
 \item{...}{Additional arguments (ignored)}
 
-\item{row.names}{Ignored (included for DBI compatibility)}
+\item{row.names}{Ignored. Included for DBI compatibility.}
 
-\item{temporary}{If \code{TRUE}, create temporary table (NOT SUPPORTED - will error)}
+\item{temporary}{Use \code{FALSE} for a persistent table. Separate calls on the
+same connection do not share a SQL session. To use a temporary table,
+create and query it in a single script with \code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}}.}
 }
 \value{
 \code{TRUE} invisibly on success
@@ -25,3 +27,18 @@
 \description{
 Create an empty Databricks table (Id method)
 }
+\seealso{
+Other DBI table writes:
+\code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbCreateTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbCreateTable,DatabricksConnection,character-method}},
+\code{\link{dbDataType,DatabricksConnection-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,Id-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,character-method}},
+\code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
+\code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}
+}
+\concept{DBI table writes}

@@ -26,6 +26,12 @@ Map R data types to Databricks SQL types
 Other DBI table writes:
 \code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
 \code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbCreateTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbCreateTable,DatabricksConnection,Id-method}},
+\code{\link{dbCreateTable,DatabricksConnection,character-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,Id-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,character-method}},
 \code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
 \code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}},
 \code{\link{dbWriteTable,DatabricksConnection,character,data.frame-method}}

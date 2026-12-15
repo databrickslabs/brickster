@@ -87,7 +87,9 @@ generate_temp_name <- function(prefix = "dbplyr_temp") {
 #' @inheritParams dbplyr_edition.DatabricksConnection
 #' @param sql SQL query to save as table/view
 #' @param name Name for the temporary view or table
-#' @param temporary Whether the object should be temporary (default: `TRUE`)
+#' @param temporary Generate SQL for a temporary view (`TRUE`) or a persistent
+#'   table (`FALSE`). A temporary view is only visible in the script that
+#'   creates it. Use `FALSE` to access the table in later calls.
 #' @param ... Additional arguments (ignored)
 #' @returns A SQL string to create the requested table or view.
 #' @family dbplyr methods
@@ -143,8 +145,9 @@ sql_query_fields.DatabricksConnection <- function(con, sql, ...) {
 #' @param df Data frame to copy
 #' @param name Name for the table/view
 #' @param overwrite Whether to overwrite existing table/view
-#' @param temporary Use `FALSE` to create a persistent table. The SQL Statement
-#'   Execution API does not support the default `TRUE` for temporary tables.
+#' @param temporary Use `FALSE` for a persistent table. The default `TRUE`
+#'   raises an error because the returned table reference would use a new SQL
+#'   session and could not access the temporary table.
 #' @param ... Additional arguments passed to dbWriteTable
 #' @returns dbplyr table reference
 #' @family dbplyr methods

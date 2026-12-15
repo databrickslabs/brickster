@@ -9,7 +9,7 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name as Id object}
+\item{name}{A \code{\link[DBI:Id]{DBI::Id()}} with the components of the table name.}
 
 \item{...}{Additional arguments (ignored)}
 }
@@ -20,3 +20,13 @@ missing table or view. Other errors, including permission failures, propagate.
 \description{
 Check if table exists (Id method)
 }
+\seealso{
+Other DBI table metadata:
+\code{\link{dbExistsTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbExistsTable,DatabricksConnection,character-method}},
+\code{\link{dbListFields,DatabricksConnection,AsIs-method}},
+\code{\link{dbListFields,DatabricksConnection,Id-method}},
+\code{\link{dbListFields,DatabricksConnection,character-method}},
+\code{\link{dbListTables,DatabricksConnection-method}}
+}
+\concept{DBI table metadata}

@@ -13,7 +13,9 @@
 
 \item{name}{Name for the temporary view or table}
 
-\item{temporary}{Whether the object should be temporary (default: \code{TRUE})}
+\item{temporary}{Generate SQL for a temporary view (\code{TRUE}) or a persistent
+table (\code{FALSE}). A temporary view is only visible in the script that
+creates it. Use \code{FALSE} to access the table in later calls.}
 
 \item{...}{Additional arguments (ignored)}
 }

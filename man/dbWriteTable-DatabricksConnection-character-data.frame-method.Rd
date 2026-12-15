@@ -2,7 +2,7 @@
 % Please edit documentation in R/databricks-dbi.R
 \name{dbWriteTable,DatabricksConnection,character,data.frame-method}
 \alias{dbWriteTable,DatabricksConnection,character,data.frame-method}
-\title{Write a data frame to Databricks table}
+\title{Write a data frame to a Databricks table}
 \usage{
 \S4method{dbWriteTable}{DatabricksConnection,character,data.frame}(
   conn,
@@ -21,7 +21,9 @@
 \arguments{
 \item{conn}{A DatabricksConnection object}
 
-\item{name}{Table name (character, Id, or SQL)}
+\item{name}{A table name, \code{schema.table} or \code{catalog.schema.table}.
+Use \code{\link[DBI:Id]{DBI::Id()}} for literal dots in a component or \code{\link[DBI:SQL]{DBI::SQL()}} for
+an already quoted table name.}
 
 \item{value}{Data frame to write. Inline writes store multi-column
 matrices and lists of vectors as \code{ARRAY}, and data frame columns and
@@ -35,13 +37,18 @@ the table. Appends use the destination schema to order struct fields.}
 With explicit \code{field.types}, this first loads a managed staging table
 in the same schema and replaces the target with a \verb{DEEP CLONE}. This
 requires table creation privileges, clone support and extra storage.
-The staging table is dropped on exit.}
+The staging table inherits schema access. Readers with inherited
+privileges may see rows without the destination's filters or masks.
+Cleanup runs on exit and warns with the table name if it fails.}
 
 \item{append}{If \code{TRUE}, append to existing table}
 
-\item{row.names}{If \code{TRUE}, preserve row names as a column}
+\item{row.names}{If \code{TRUE}, store row names in \code{row_names} for a
+\code{\link[DBI:Id]{DBI::Id()}} and \code{.row_names} for other names.}
 
-\item{temporary}{If \code{TRUE}, create temporary table (NOT SUPPORTED - will error)}
+\item{temporary}{Use \code{FALSE} for a persistent table. Separate calls on the
+same connection do not share a SQL session. To use a temporary table,
+create and query it in a single script with \code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}}.}
 
 \item{field.types}{Named character vector of SQL types for columns when
 creating or replacing a table. Unspecified columns use \code{\link[DBI:dbDataType]{DBI::dbDataType()}}.
@@ -49,7 +56,8 @@ Volume writes without overrides infer types from Parquet. Databricks
 validates SQL types and enforces the declared schema, including
 \code{CHAR}/\code{VARCHAR} length limits. Appends use the existing table schema.}
 
-\item{staging_volume}{Optional volume path for large dataset staging}
+\item{staging_volume}{Unity Catalog volume path for Parquet staging.
+Defaults to the connection's volume. Required above 50,000 rows.}
 
 \item{show_progress}{If \code{TRUE}, show progress updates while writing.
 Defaults to the connection's \code{show_progress} setting.}
@@ -60,13 +68,19 @@ Defaults to the connection's \code{show_progress} setting.}
 \code{TRUE} invisibly on success
 }
 \description{
-Write a data frame to Databricks table
+Write a data frame to a Databricks table
 }
 \seealso{
 Other DBI table writes:
 \code{\link{dbAppendTable,DatabricksConnection,Id,data.frame-method}},
 \code{\link{dbAppendTable,DatabricksConnection,character,data.frame-method}},
+\code{\link{dbCreateTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbCreateTable,DatabricksConnection,Id-method}},
+\code{\link{dbCreateTable,DatabricksConnection,character-method}},
 \code{\link{dbDataType,DatabricksConnection-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,AsIs-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,Id-method}},
+\code{\link{dbRemoveTable,DatabricksConnection,character-method}},
 \code{\link{dbWriteTable,DatabricksConnection,AsIs,data.frame-method}},
 \code{\link{dbWriteTable,DatabricksConnection,Id,data.frame-method}}
 }
