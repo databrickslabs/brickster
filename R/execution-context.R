@@ -131,7 +131,8 @@ db_context_status <- function(
 #' @family Execution Context API
 #'
 #' @export
-#' @returns If `perform_request = TRUE`, returns endpoint-specific API output. If `FALSE`, returns an `httr2_request`.
+#' @returns With `perform_request = TRUE`, a list with the command `id`
+#'   and resolved `language`. With `FALSE`, an `httr2_request`.
 db_context_command_run <- function(
   cluster_id,
   context_id,
@@ -145,10 +146,9 @@ db_context_command_run <- function(
 ) {
   language <- match.arg(language)
 
-  # only can have one of `command` or `command_file`
-  if (!is.null(command) && !is.null(command_file)) {
+  if (is.null(command) == is.null(command_file)) {
     cli::cli_abort(
-      "Must specify {.arg command} OR {.arg command_file}, not both."
+      "Specify exactly one of {.arg command} or {.arg command_file}."
     )
   }
 
@@ -185,12 +185,18 @@ db_context_command_run <- function(
 #' Run a Command and Wait For Results
 #'
 #' @param parse_result Boolean, determines if results are parsed automatically.
+#' @param poll_timeout Maximum number of seconds to spend waiting for the
+#'   command, including submission time. Defaults to `Inf`. The limit is checked
+#'   between requests. A timeout stops polling and leaves the command running.
+#'   Check its ID with [db_context_command_status()].
 #' @inheritParams db_context_command_run
 #'
 #' @family Execution Context API
 #'
 #' @export
-#' @returns Endpoint-specific output.
+#' @returns When `parse_result = FALSE`, the final command status as a list.
+#'   Otherwise the command text, a rendered image, or `NULL` after displaying
+#'   a table, HTML, or an error message.
 db_context_command_run_and_wait <- function(
   cluster_id,
   context_id,
@@ -200,9 +206,13 @@ db_context_command_run_and_wait <- function(
   options = list(),
   parse_result = TRUE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = Inf
 ) {
-  stopifnot(is.logical(parse_result))
+  deadline <- db_poll_deadline(poll_timeout, 0.5)
+  if (!rlang::is_bool(parse_result)) {
+    cli::cli_abort("{.arg parse_result} must be TRUE or FALSE.")
+  }
 
   command <- db_context_command_run(
     cluster_id = cluster_id,
@@ -215,16 +225,9 @@ db_context_command_run_and_wait <- function(
     token = token
   )
 
-  command_status <- db_context_command_status(
-    cluster_id = cluster_id,
-    context_id = context_id,
-    command_id = command$id,
-    host = host,
-    token = token
-  )
-
-  while (command_status$status %in% c("Running", "Queued")) {
-    Sys.sleep(0.5)
+  operation <- paste("command", command$id)
+  db_poll_wait(deadline, 0, operation, "submitted")
+  repeat {
     command_status <- db_context_command_status(
       cluster_id = cluster_id,
       context_id = context_id,
@@ -232,13 +235,24 @@ db_context_command_run_and_wait <- function(
       host = host,
       token = token
     )
+    status <- tolower(command_status$status %||% "unknown")
+    if (!status %in% c("running", "queued", "cancelling")) break
+    db_poll_wait(deadline, 0.5, operation, status)
   }
 
-  if (parse_result) {
-    db_context_command_parse(command_status, language = language)
-  } else {
-    command_status
+  if (!parse_result) {
+    return(command_status)
   }
+  if (status %in% c("cancelled", "canceled")) {
+    cli::cli_abort("Command was cancelled. Run it again to get results.")
+  }
+  if (is.null(command_status$results$resultType)) {
+    cli::cli_abort(c(
+      "Command ended with status {.val {status}} and no results.",
+      "i" = "Check the cluster and execution context."
+    ))
+  }
+  db_context_command_parse(command_status, language = command$language)
 }
 
 #' Get Information About a Command
@@ -326,7 +340,7 @@ db_context_command_cancel <- function(
 #'
 #' @param x command output from `db_context_command_status` or
 #' `db_context_manager`'s `cmd_run`
-#' @param language
+#' @inheritParams db_context_create
 #'
 #' @family Execution Context API
 #'
@@ -334,28 +348,17 @@ db_context_command_cancel <- function(
 #' @keywords internal
 db_context_command_parse <- function(
   x,
-  language = c("r", "py", "scala", "sql")
+  language = c("r", "python", "scala", "sql")
 ) {
   language <- match.arg(language)
 
-  # Check for required suggested packages
-  required_pkgs <- c("huxtable", "magick", "grid", "htmltools")
-  missing_pkgs <- required_pkgs[
-    !purrr::map_lgl(required_pkgs, rlang::is_installed)
-  ]
-
-  if (length(missing_pkgs) > 0) {
-    cli::cli_abort(
-      "Required packages missing: {.pkg {missing_pkgs}}. Install with: install.packages({deparse(missing_pkgs)})"
-    )
-  }
-
   if (x$results$resultType == "error") {
-    cli::cli_alert_danger(handle_cmd_error(x, language))
+    cli::cli_alert_danger("{handle_cmd_error(x, language)}")
     return(NULL)
   }
 
   if (x$results$resultType == "table") {
+    rlang::check_installed("huxtable", reason = "to display command tables")
     schema <- dplyr::bind_rows(x$results$schema)
 
     tbl <- purrr::list_transpose(x$results$data) |>
@@ -373,7 +376,8 @@ db_context_command_parse <- function(
 
   # when result is an image save and present
   if (x$results$resultType %in% c("images", "image")) {
-    img <- x$results$fileNames[[1]]
+    rlang::check_installed(c("magick", "grid"), reason = "to display command images")
+    img <- x$results[["fileName"]] %||% x$results$fileNames[[1]]
     # read as raw
     raw <- base64enc::base64decode(what = substr(img, 23, nchar(img)))
     img <- magick::image_read(raw)
@@ -381,12 +385,9 @@ db_context_command_parse <- function(
     return(grid::grid.raster(img))
   }
 
-  # otherwise treat the results as standard output
-  # each language needs its own special treatment
   out <- x$results$data
-
-  # if that output is HTML render via htmltools
-  if (grepl(pattern = "<html|<div", out)) {
+  if (rlang::is_string(out) && grepl("<html|<div", out)) {
+    rlang::check_installed("htmltools", reason = "to display command HTML")
     htmltools::html_print(htmltools::HTML(out))
     out <- NULL
   }
@@ -395,24 +396,12 @@ db_context_command_parse <- function(
 }
 
 handle_cmd_error <- function(x, language) {
-  summary <- x$results$summary
-  cause <- x$results$cause
-
-  if (language %in% c("py", "sh")) {
-    msg <- cause
+  if (language %in% c("sql", "scala") && !is.null(x$results$summary)) {
+    return(trimws(x$results$summary))
   }
-
-  if (language == "r") {
-    if (grepl("DATABRICKS_CURRENT_TEMP_CMD__", cause, fixed = TRUE)) {
-      msg <- substring(cause, 62)
-    } else {
-      msg <- cause
-    }
+  cause <- x$results$cause %||% x$results$summary %||% "Command failed without an error message."
+  if (language == "r" && startsWith(cause, "DATABRICKS_CURRENT_TEMP_CMD__")) {
+    cause <- substring(cause, 62)
   }
-
-  if (language %in% c("sql", "scala")) {
-    msg <- summary
-  }
-
-  trimws(msg)
+  trimws(cause)
 }

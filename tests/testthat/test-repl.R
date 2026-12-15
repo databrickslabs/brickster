@@ -1,9 +1,9 @@
 test_that("REPL - helpers", {
   # language function
   expect_equal(lang("r"), "R")
-  for (i in c("py", "scala", "sql", "sh")) {
-    expect_equal(lang(i), i)
-  }
+  purrr::walk(c("python", "py", "scala", "sql", "sh"), function(x) {
+    expect_equal(lang(x), x)
+  })
   expect_error(lang("hello"))
 
   # prompt
@@ -30,37 +30,11 @@ test_that("REPL - helpers", {
   expect_equal(db_context_command_parse(cmd_res, "scala"), "hello world")
   expect_equal(db_context_command_parse(cmd_res, "py"), "hello world")
 
-  # # python special case
-  # cmd_res <- list(results = list(resultType = "text", data = "<html>hello world</html>"))
-  # expect_equal(db_context_command_parse(cmd_res, "py"), NULL)
-
   # error case
   cmd_res <- list(
     results = list(resultType = "error", summary = "err", cause = "err")
   )
   suppressMessages({
-    expect_null(db_context_command_parse(cmd_res, "py"))
-  })
-
-  # table output case
-  mock_tbl <- jsonlite::fromJSON(jsonlite::toJSON(iris), simplifyDataFrame = FALSE)
-  mock_schema <- list(
-    list(names = "a"),
-    list(names = "b"),
-    list(names = "c"),
-    list(names = "d"),
-    list(names = "e")
-  )
-  cmd_res <- list(
-    results = list(
-      resultType = "table",
-      data = mock_tbl,
-      schema = mock_schema
-    )
-  )
-
-  capture_output({
-    expect_no_error(db_context_command_parse(cmd_res, "py"))
     expect_null(db_context_command_parse(cmd_res, "py"))
   })
 

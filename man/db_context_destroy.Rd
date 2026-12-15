@@ -31,13 +31,15 @@ If \code{perform_request = TRUE}, returns endpoint-specific API output. If \code
 Delete an Execution Context
 }
 \seealso{
-Other Execution Context API: 
+Other Execution Context API:
 \code{\link{db_context_command_cancel}()},
 \code{\link{db_context_command_parse}()},
 \code{\link{db_context_command_run}()},
 \code{\link{db_context_command_run_and_wait}()},
 \code{\link{db_context_command_status}()},
 \code{\link{db_context_create}()},
-\code{\link{db_context_status}()}
+\code{\link{db_context_manager}},
+\code{\link{db_context_status}()},
+\code{\link{db_repl}()}
 }
 \concept{Execution Context API}
