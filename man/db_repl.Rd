@@ -6,16 +6,15 @@
 \usage{
 db_repl(
   cluster_id,
-  language = c("r", "py", "scala", "sql", "sh"),
+  language = c("r", "python", "py", "scala", "sql", "sh"),
   host = db_host(),
   token = db_token()
 )
 }
 \arguments{
-\item{cluster_id}{Cluster Id to create REPL context against.}
+\item{cluster_id}{Cluster ID for the execution context.}
 
-\item{language}{for REPL ('r', 'py', 'scala', 'sql', 'sh') are
-supported.}
+\item{language}{One of \code{r}, \code{python} (or \code{py}), \code{scala}, \code{sql}, or \code{sh}.}
 
 \item{host}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
@@ -29,7 +28,8 @@ Remote REPL to Databricks Cluster
 }
 \details{
 \code{db_repl()} will take over the existing console and allow execution of
-commands against a Databricks cluster.
+commands against a Databricks cluster. Before connecting, it checks that
+huxtable (tables), magick and grid (images), and htmltools (HTML) can load.
 }
 \seealso{
 Other Execution Context API:

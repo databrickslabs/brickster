@@ -1,4 +1,4 @@
-lang <- function(x = c("r", "py", "scala", "sql", "sh")) {
+lang <- function(x = c("r", "python", "py", "scala", "sql", "sh")) {
   x <- match.arg(x)
   if (x == "r") "R" else x
 }
@@ -24,13 +24,13 @@ db_context_manager <- R6Class(
   public = list(
     #' @description Create a new context manager object.
     #' @param cluster_id The ID of the cluster to execute command on.
-    #' @param language One of `r`, `py`, `scala`, `sql`, or `sh`.
+    #' @param language One of `r`, `python` (or `py`), `scala`, `sql`, or `sh`.
     #' @param host Databricks workspace URL, defaults to calling [db_host()].
     #' @param token Databricks workspace token, defaults to calling [db_token()].
     #' @returns A new `databricks_context_manager` object.
     initialize = function(
       cluster_id,
-      language = c("r", "py", "scala", "sql", "sh"),
+      language = c("r", "python", "py", "scala", "sql", "sh"),
       host = db_host(),
       token = db_token()
     ) {
@@ -76,7 +76,7 @@ db_context_manager <- R6Class(
     #' @param cmd code to execute against Databricks cluster
     #' @param language Defaults to the language used when creating the manager.
     #' @returns Command results
-    cmd_run = function(cmd, language = c("r", "py", "scala", "sql", "sh")) {
+    cmd_run = function(cmd, language = c("r", "python", "py", "scala", "sql", "sh")) {
       language <- if (missing(language)) private$language else match.arg(language)
       cmd <- paste(cmd, collapse = "\n")
 
@@ -102,16 +102,15 @@ repl_prompt <- function(language) {
   glue::glue("[Databricks][{lang(language)}]> ")
 }
 
-# nocov start
 #' Remote REPL to Databricks Cluster
 #'
 #' @details
 #' `db_repl()` will take over the existing console and allow execution of
-#' commands against a Databricks cluster.
+#' commands against a Databricks cluster. Before connecting, it checks that
+#' huxtable (tables), magick and grid (images), and htmltools (HTML) can load.
 #'
-#' @param cluster_id Cluster Id to create REPL context against.
-#' @param language for REPL ('r', 'py', 'scala', 'sql', 'sh') are
-#' supported.
+#' @param cluster_id Cluster ID for the execution context.
+#' @param language One of `r`, `python` (or `py`), `scala`, `sql`, or `sh`.
 #' @inheritParams auth_params
 #'
 #' @family Execution Context API
@@ -119,15 +118,23 @@ repl_prompt <- function(language) {
 #' @returns Invisibly returns `NULL`.
 db_repl <- function(
   cluster_id,
-  language = c("r", "py", "scala", "sql", "sh"),
+  language = c("r", "python", "py", "scala", "sql", "sh"),
   host = db_host(),
   token = db_token()
 ) {
-  if (!interactive()) {
+  if (!rlang::is_interactive()) {
     cli::cli_abort("{.fn db_repl} can only be called in an interactive context")
   }
 
   language <- match.arg(language)
+  packages <- c("huxtable", "magick", "grid", "htmltools")
+  unavailable <- purrr::discard(packages, requireNamespace, quietly = TRUE)
+  if (length(unavailable)) {
+    cli::cli_abort(c(
+      "Cannot start the REPL because {.pkg {unavailable}} could not be loaded.",
+      "i" = "Install or repair the listed packages before running {.fn db_repl}."
+    ))
+  }
 
   manager <- db_context_manager$new(
     cluster_id,
@@ -153,7 +160,7 @@ db_repl <- function(
 
     # language-switch command always applies at top-level (empty R buffer)
     if (
-      length(buffer) == 0 && line %in% c(":r", ":py", ":scala", ":sql", ":sh")
+      length(buffer) == 0 && line %in% c(":r", ":python", ":py", ":scala", ":sql", ":sh")
     ) {
       language <- sub("^:", "", line)
       prompt_main <- repl_prompt(language)
@@ -195,4 +202,3 @@ db_repl <- function(
     }
   }
 }
-# nocov end

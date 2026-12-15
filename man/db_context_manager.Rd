@@ -49,7 +49,7 @@ Create a new context manager object.
 \subsection{Usage}{
 \if{html}{\out{<div class="r">}}\preformatted{db_context_manager$new(
   cluster_id,
-  language = c("r", "py", "scala", "sql", "sh"),
+  language = c("r", "python", "py", "scala", "sql", "sh"),
   host = db_host(),
   token = db_token()
 )}\if{html}{\out{</div>}}
@@ -60,7 +60,7 @@ Create a new context manager object.
 \describe{
 \item{\code{cluster_id}}{The ID of the cluster to execute command on.}
 
-\item{\code{language}}{One of \code{r}, \code{py}, \code{scala}, \code{sql}, or \code{sh}.}
+\item{\code{language}}{One of \code{r}, \code{python} (or \code{py}), \code{scala}, \code{sql}, or \code{sh}.}
 
 \item{\code{host}}{Databricks workspace URL, defaults to calling \code{\link[=db_host]{db_host()}}.}
 
@@ -85,7 +85,10 @@ Destroy the execution context
 \subsection{Method \code{cmd_run()}}{
 Execute a command against a Databricks cluster
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{db_context_manager$cmd_run(cmd, language = c("r", "py", "scala", "sql", "sh"))}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{db_context_manager$cmd_run(
+  cmd,
+  language = c("r", "python", "py", "scala", "sql", "sh")
+)}\if{html}{\out{</div>}}
 }
 
 \subsection{Arguments}{

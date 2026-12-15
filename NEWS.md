@@ -3,7 +3,8 @@
 -   `db_context_command_run()` requires exactly one of `command` and `command_file`.
 -   `db_context_command_run_and_wait()` parses Python results with the default or explicit language and waits for cancellation to finish.
 -   `db_context_command_run_and_wait()` accepts `poll_timeout` in seconds. The default remains unlimited.
--   Text and error results no longer require optional rendering packages.
+-   `db_repl()` checks that all display packages can load before starting a cluster. Standalone text and error results no longer require those packages.
+-   `db_repl()` and `db_context_manager` accept both `python` and `py`. Switch to Python with `:python` or `:py`.
 -   `db_context_manager` uses the selected language by default, sends multiline commands together and stops if the cluster is terminating.
 -   `db_current_cloud(perform_request = FALSE)` returns a request without contacting the workspace. Cloud detection skips node types with missing instance families.
 -   Connections pane previews use the selected workspace's credentials and preserve spaces and special characters in object names.

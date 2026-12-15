@@ -223,6 +223,89 @@ test_that("command cancellation waits for a terminal status and preserves raw re
   expect_error(db_context_command_run_and_wait("c", "ctx", command = "1"), "error.*no results")
 })
 
+test_that("table results keep the REPL's huxtable formatting", {
+  skip_if_not_installed("huxtable")
+  state <- new.env(parent = emptyenv())
+  local_mocked_bindings(
+    print_screen = function(x, ...) state$table <- x,
+    .package = "huxtable"
+  )
+  result <- list(results = list(
+    resultType = "table",
+    schema = list(list(names = "city"), list(names = "total")),
+    data = list(list("Sydney", 12), list("Tokyo", 8))
+  ))
+
+  expect_null(db_context_command_parse(result, "python"))
+  tbl <- state$table
+  expect_s3_class(tbl, "huxtable")
+  expect_identical(huxtable::position(tbl), "left")
+  expect_true(all(huxtable::font_size(tbl) == 10))
+  expect_true(all(huxtable::bottom_border(tbl)$thickness > 0))
+  expect_identical(tbl[[1]], c("city", "Sydney", "Tokyo"))
+})
+
+test_that("the REPL checks its display packages before starting a cluster", {
+  withr::local_options(rlang_interactive = TRUE)
+  available <- base::requireNamespace
+  local_mocked_bindings(
+    requireNamespace = function(package, ...) {
+      if (package %in% c("huxtable", "magick", "grid", "htmltools")) {
+        return(FALSE)
+      }
+      available(package, ...)
+    },
+    .package = "base"
+  )
+  local_mocked_bindings(
+    get_and_start_cluster = function(...) stop("unexpected cluster request"),
+    .package = "brickster"
+  )
+
+  err <- expect_error(db_repl("c", host = "host", token = "token"), "huxtable")
+  expect_match(conditionMessage(err), "magick")
+  expect_match(conditionMessage(err), "grid")
+  expect_match(conditionMessage(err), "htmltools")
+})
+
+test_that("the REPL accepts both Python spellings and sends python to Databricks", {
+  state <- new.env(parent = emptyenv())
+  withr::local_options(rlang_interactive = TRUE)
+  state$lines <- c("1", ":py", "2", ":python", "3")
+  state$calls <- character()
+  state$closed <- FALSE
+  purrr::walk(c("huxtable", "magick", "grid", "htmltools"), skip_if_not_installed)
+  local_mocked_bindings(
+    readline = function(...) {
+      if (!length(state$lines)) stop("end of session")
+      line <- state$lines[[1]]
+      state$lines <- state$lines[-1]
+      line
+    },
+    .package = "base"
+  )
+  local_mocked_bindings(
+    get_and_start_cluster = function(...) list(state = "RUNNING"),
+    db_context_create = function(language, ...) {
+      expect_identical(language, "python")
+      list(id = "ctx")
+    },
+    db_context_command_run_and_wait = function(command, language, ...) {
+      state$calls <- c(state$calls, paste(language, command))
+      NULL
+    },
+    db_context_destroy = function(...) state$closed <- TRUE,
+    .package = "brickster"
+  )
+
+  expect_error(
+    suppressMessages(db_repl("c", language = "python", host = "host", token = "token")),
+    "end of session"
+  )
+  expect_identical(state$calls, c("python 1", "python 2", "python 3"))
+  expect_true(state$closed)
+})
+
 test_that("context managers join command lines and use the selected language", {
   local_mocked_bindings(
     get_and_start_cluster = function(...) list(state = "RUNNING"),

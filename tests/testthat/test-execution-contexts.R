@@ -12,16 +12,15 @@ test_that("Execution Contexts API - don't perform", {
   )
   expect_s3_class(resp_ctx_create, "httr2_request")
 
-  langs <- c("python", "sql", "scala", "r")
-  for (l in langs) {
-    expect_no_error({
-      db_context_create(
-        cluster_id = "some_cluster_id",
-        language = l,
-        perform_request = FALSE
-      )
-    })
-  }
+  purrr::walk(c("python", "py", "sql", "scala", "r"), function(language) {
+    expected <- if (language == "py") "python" else language
+    context <- db_context_create("cluster", language, perform_request = FALSE)
+    command <- db_context_command_run(
+      "cluster", "context", language, command = "1", perform_request = FALSE
+    )
+    expect_identical(context$body$data$language, expected)
+    expect_identical(command$body$data$language, expected)
+  })
 
   # language must match list
   expect_error({
