@@ -1,5 +1,7 @@
 # brickster (development version)
 
+-   dbplyr's `weighted.mean()` now works in `mutate()` and respects the selected window frame.
+-   `weighted.mean()` uses double precision before multiplication and returns SQL `NULL` when the total weight is zero.
 -   `dbCreateTable()` and `dbWriteTable()` now explain why `temporary = TRUE` fails across requests and how to use a temporary table in one `dbGetQuery()` call.
 -   `dbListTables()` quotes catalog and schema names separately, so names containing hyphens work.
 -   `dbListFields()` uses the same zero-row inline query for `DBI::Id()` as for character table names.
