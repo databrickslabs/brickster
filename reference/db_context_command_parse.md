@@ -5,7 +5,7 @@ Parse Command Results
 ## Usage
 
 ``` r
-db_context_command_parse(x, language = c("r", "py", "scala", "sql"))
+db_context_command_parse(x, language = c("r", "python", "scala", "sql"))
 ```
 
 ## Arguments
@@ -16,6 +16,8 @@ db_context_command_parse(x, language = c("r", "py", "scala", "sql"))
   `db_context_manager`'s `cmd_run`
 
 - language:
+
+  The language for the context. One of `python`, `sql`, `scala`, `r`.
 
 ## Value
 
@@ -30,4 +32,6 @@ Other Execution Context API:
 [`db_context_command_status()`](https://databrickslabs.github.io/brickster/reference/db_context_command_status.md),
 [`db_context_create()`](https://databrickslabs.github.io/brickster/reference/db_context_create.md),
 [`db_context_destroy()`](https://databrickslabs.github.io/brickster/reference/db_context_destroy.md),
-[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md)
+[`db_context_manager`](https://databrickslabs.github.io/brickster/reference/db_context_manager.md),
+[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md),
+[`db_repl()`](https://databrickslabs.github.io/brickster/reference/db_repl.md)

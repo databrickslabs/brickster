@@ -54,7 +54,7 @@
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">db_repl</span><span class="op">(</span></span>
 <span>  <span class="va">cluster_id</span>,</span>
-<span>  language <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r"</span>, <span class="st">"py"</span>, <span class="st">"scala"</span>, <span class="st">"sql"</span>, <span class="st">"sh"</span><span class="op">)</span>,</span>
+<span>  language <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r"</span>, <span class="st">"python"</span>, <span class="st">"py"</span>, <span class="st">"scala"</span>, <span class="st">"sql"</span>, <span class="st">"sh"</span><span class="op">)</span>,</span>
 <span>  host <span class="op">=</span> <span class="fu"><a href="db_host.html">db_host</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -65,12 +65,11 @@
 
 
 <dl><dt id="arg-cluster-id">cluster_id<a class="anchor" aria-label="anchor" href="#arg-cluster-id"></a></dt>
-<dd><p>Cluster Id to create REPL context against.</p></dd>
+<dd><p>Cluster ID for the execution context.</p></dd>
 
 
 <dt id="arg-language">language<a class="anchor" aria-label="anchor" href="#arg-language"></a></dt>
-<dd><p>for REPL ('r', 'py', 'scala', 'sql', 'sh') are
-supported.</p></dd>
+<dd><p>One of <code>r</code>, <code>python</code> (or <code>py</code>), <code>scala</code>, <code>sql</code>, or <code>sh</code>.</p></dd>
 
 
 <dt id="arg-host">host<a class="anchor" aria-label="anchor" href="#arg-host"></a></dt>
@@ -88,8 +87,21 @@ supported.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p><code>db_repl()</code> will take over the existing console and allow execution of
-commands against a Databricks cluster. For RStudio users there are Addins
-which can be bound to keyboard shortcuts to improve usability.</p>
+commands against a Databricks cluster. Before connecting, it checks that
+huxtable (tables), magick and grid (images), and htmltools (HTML) can load.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p>Other Execution Context API:
+<code><a href="db_context_command_cancel.html">db_context_command_cancel()</a></code>,
+<code><a href="db_context_command_parse.html">db_context_command_parse()</a></code>,
+<code><a href="db_context_command_run.html">db_context_command_run()</a></code>,
+<code><a href="db_context_command_run_and_wait.html">db_context_command_run_and_wait()</a></code>,
+<code><a href="db_context_command_status.html">db_context_command_status()</a></code>,
+<code><a href="db_context_create.html">db_context_create()</a></code>,
+<code><a href="db_context_destroy.html">db_context_destroy()</a></code>,
+<code><a href="db_context_manager.html">db_context_manager</a></code>,
+<code><a href="db_context_status.html">db_context_status()</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

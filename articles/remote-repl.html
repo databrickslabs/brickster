@@ -152,13 +152,16 @@ sent interactively - as if it were running locally.</p>
 <div class="section level3">
 <h3 id="getting-started">Getting Started<a class="anchor" aria-label="anchor" href="#getting-started"></a>
 </h3>
-<p>Using the REPL is simple, to start just provide
-<code>cluster_id</code>:</p>
+<p>The REPL checks that huxtable (tables), magick and grid (images), and
+htmltools (HTML) can load before contacting the cluster. Install any
+missing packages locally with <code><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages()</a></code>.</p>
+<p>Start a session with your cluster ID.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># start REPL</span></span>
 <span><span class="fu"><a href="../reference/db_repl.html">db_repl</a></span><span class="op">(</span>cluster_id <span class="op">=</span> <span class="st">"&lt;insert cluster id&gt;"</span><span class="op">)</span></span></code></pre></div>
-<p>The REPL will check the clusters state and start the cluster if
-inactive. The default language is <code>R</code>.</p>
+<p>The REPL checks the cluster state and starts it if inactive. The
+default language is <code>r</code>. To start in Python, set
+<code>language = "python"</code> or <code>language = "py"</code>.</p>
 <p>After successfully connecting to the cluster you can run commands
 against the remote compute from the local session.</p>
 </div>
@@ -180,7 +183,9 @@ languages:</p>
 </tr>
 <tr class="even">
 <td>Python</td>
-<td><code>:py</code></td>
+<td>
+<code>:python</code> or <code>:py</code>
+</td>
 </tr>
 <tr class="odd">
 <td>SQL</td>

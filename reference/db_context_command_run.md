@@ -62,8 +62,8 @@ db_context_command_run(
 
 ## Value
 
-If `perform_request = TRUE`, returns endpoint-specific API output. If
-`FALSE`, returns an `httr2_request`.
+With `perform_request = TRUE`, a list with the command `id` and resolved
+`language`. With `FALSE`, an `httr2_request`.
 
 ## See also
 
@@ -74,4 +74,6 @@ Other Execution Context API:
 [`db_context_command_status()`](https://databrickslabs.github.io/brickster/reference/db_context_command_status.md),
 [`db_context_create()`](https://databrickslabs.github.io/brickster/reference/db_context_create.md),
 [`db_context_destroy()`](https://databrickslabs.github.io/brickster/reference/db_context_destroy.md),
-[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md)
+[`db_context_manager`](https://databrickslabs.github.io/brickster/reference/db_context_manager.md),
+[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md),
+[`db_repl()`](https://databrickslabs.github.io/brickster/reference/db_repl.md)

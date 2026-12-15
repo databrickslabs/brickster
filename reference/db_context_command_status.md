@@ -58,4 +58,6 @@ Other Execution Context API:
 [`db_context_command_run_and_wait()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run_and_wait.md),
 [`db_context_create()`](https://databrickslabs.github.io/brickster/reference/db_context_create.md),
 [`db_context_destroy()`](https://databrickslabs.github.io/brickster/reference/db_context_destroy.md),
-[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md)
+[`db_context_manager`](https://databrickslabs.github.io/brickster/reference/db_context_manager.md),
+[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md),
+[`db_repl()`](https://databrickslabs.github.io/brickster/reference/db_repl.md)

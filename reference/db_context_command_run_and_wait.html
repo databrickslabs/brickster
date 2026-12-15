@@ -61,7 +61,8 @@
 <span>  options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  parse_result <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  host <span class="op">=</span> <span class="fu"><a href="db_host.html">db_host</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  token <span class="op">=</span> <span class="fu"><a href="db_token.html">db_token</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  poll_timeout <span class="op">=</span> <span class="cn">Inf</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -106,10 +107,19 @@
 <dt id="arg-token">token<a class="anchor" aria-label="anchor" href="#arg-token"></a></dt>
 <dd><p>Databricks workspace token, defaults to calling <code><a href="db_token.html">db_token()</a></code>.</p></dd>
 
+
+<dt id="arg-poll-timeout">poll_timeout<a class="anchor" aria-label="anchor" href="#arg-poll-timeout"></a></dt>
+<dd><p>Maximum number of seconds to spend waiting for the
+command, including submission time. Defaults to <code>Inf</code>. The limit is checked
+between requests. A timeout stops polling and leaves the command running.
+Check its ID with <code><a href="db_context_command_status.html">db_context_command_status()</a></code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Endpoint-specific output.</p>
+    <p>When <code>parse_result = FALSE</code>, the final command status as a list.
+Otherwise the command text, a rendered image, or <code>NULL</code> after displaying
+a table, HTML, or an error message.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -120,7 +130,9 @@
 <code><a href="db_context_command_status.html">db_context_command_status()</a></code>,
 <code><a href="db_context_create.html">db_context_create()</a></code>,
 <code><a href="db_context_destroy.html">db_context_destroy()</a></code>,
-<code><a href="db_context_status.html">db_context_status()</a></code></p></div>
+<code><a href="db_context_manager.html">db_context_manager</a></code>,
+<code><a href="db_context_status.html">db_context_status()</a></code>,
+<code><a href="db_repl.html">db_repl()</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

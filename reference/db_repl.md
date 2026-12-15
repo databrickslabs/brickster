@@ -7,7 +7,7 @@ Remote REPL to Databricks Cluster
 ``` r
 db_repl(
   cluster_id,
-  language = c("r", "py", "scala", "sql", "sh"),
+  language = c("r", "python", "py", "scala", "sql", "sh"),
   host = db_host(),
   token = db_token()
 )
@@ -17,11 +17,11 @@ db_repl(
 
 - cluster_id:
 
-  Cluster Id to create REPL context against.
+  Cluster ID for the execution context.
 
 - language:
 
-  for REPL ('r', 'py', 'scala', 'sql', 'sh') are supported.
+  One of `r`, `python` (or `py`), `scala`, `sql`, or `sh`.
 
 - host:
 
@@ -40,5 +40,19 @@ Invisibly returns `NULL`.
 ## Details
 
 `db_repl()` will take over the existing console and allow execution of
-commands against a Databricks cluster. For RStudio users there are
-Addins which can be bound to keyboard shortcuts to improve usability.
+commands against a Databricks cluster. Before connecting, it checks that
+huxtable (tables), magick and grid (images), and htmltools (HTML) can
+load.
+
+## See also
+
+Other Execution Context API:
+[`db_context_command_cancel()`](https://databrickslabs.github.io/brickster/reference/db_context_command_cancel.md),
+[`db_context_command_parse()`](https://databrickslabs.github.io/brickster/reference/db_context_command_parse.md),
+[`db_context_command_run()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run.md),
+[`db_context_command_run_and_wait()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run_and_wait.md),
+[`db_context_command_status()`](https://databrickslabs.github.io/brickster/reference/db_context_command_status.md),
+[`db_context_create()`](https://databrickslabs.github.io/brickster/reference/db_context_create.md),
+[`db_context_destroy()`](https://databrickslabs.github.io/brickster/reference/db_context_destroy.md),
+[`db_context_manager`](https://databrickslabs.github.io/brickster/reference/db_context_manager.md),
+[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md)

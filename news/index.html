@@ -48,6 +48,18 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="brickster-development-version">brickster (development version)<a class="anchor" aria-label="anchor" href="#brickster-development-version"></a></h2>
 <ul><li>
+<code><a href="../reference/db_context_command_run.html">db_context_command_run()</a></code> requires exactly one of <code>command</code> and <code>command_file</code>.</li>
+<li>
+<code><a href="../reference/db_context_command_run_and_wait.html">db_context_command_run_and_wait()</a></code> parses Python results with the default or explicit language and waits for cancellation to finish.</li>
+<li>
+<code><a href="../reference/db_context_command_run_and_wait.html">db_context_command_run_and_wait()</a></code> accepts <code>poll_timeout</code> in seconds. The default remains unlimited.</li>
+<li>
+<code><a href="../reference/db_repl.html">db_repl()</a></code> checks that all display packages can load before starting a cluster. Standalone text and error results no longer require those packages.</li>
+<li>
+<code><a href="../reference/db_repl.html">db_repl()</a></code> and <code>db_context_manager</code> accept both <code>python</code> and <code>py</code>. Switch to Python with <code>:python</code> or <code>:py</code>.</li>
+<li>
+<code>db_context_manager</code> uses the selected language by default, sends multiline commands together and stops if the cluster is terminating.</li>
+<li>
 <code>db_current_cloud(perform_request = FALSE)</code> returns a request without contacting the workspace. Cloud detection skips node types with missing instance families.</li>
 <li>Connections pane previews use the selected workspace’s credentials and preserve spaces and special characters in object names.</li>
 <li>Warehouse previews open directly without a workspace ID lookup.</li>

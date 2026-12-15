@@ -23,7 +23,12 @@ if it were running locally.
 
 ### Getting Started
 
-Using the REPL is simple, to start just provide `cluster_id`:
+The REPL checks that huxtable (tables), magick and grid (images), and
+htmltools (HTML) can load before contacting the cluster. Install any
+missing packages locally with
+[`install.packages()`](https://rdrr.io/r/utils/install.packages.html).
+
+Start a session with your cluster ID.
 
 ``` r
 
@@ -31,8 +36,9 @@ Using the REPL is simple, to start just provide `cluster_id`:
 db_repl(cluster_id = "<insert cluster id>")
 ```
 
-The REPL will check the clusters state and start the cluster if
-inactive. The default language is `R`.
+The REPL checks the cluster state and starts it if inactive. The default
+language is `r`. To start in Python, set `language = "python"` or
+`language = "py"`.
 
 After successfully connecting to the cluster you can run commands
 against the remote compute from the local session.
@@ -42,13 +48,13 @@ against the remote compute from the local session.
 The REPL has a shortcut you can enter `:<language>` to change the active
 language. You can change between the following languages:
 
-| Language | Shortcut |
-|----------|----------|
-| R        | `:r`     |
-| Python   | `:py`    |
-| SQL      | `:sql`   |
-| Scala    | `:scala` |
-| Shell    | `:sh`    |
+| Language | Shortcut           |
+|----------|--------------------|
+| R        | `:r`               |
+| Python   | `:python` or `:py` |
+| SQL      | `:sql`             |
+| Scala    | `:scala`           |
+| Shell    | `:sh`              |
 
 When you change between languages all variables should persist unless
 REPL is exited.

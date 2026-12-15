@@ -8,12 +8,28 @@ Databricks Execution Context Manager (R6 Class)
 
 A new `databricks_context_manager` object.
 
+The response from
+[`db_context_destroy()`](https://databrickslabs.github.io/brickster/reference/db_context_destroy.md).
+
 Command results
 
 ## Details
 
-`db_context_manager()` provides a simple interface to send commands to
-Databricks cluster and return the results.
+Use `db_context_manager$new()` to create an execution context and
+`$cmd_run()` to run commands on a Databricks cluster.
+
+## See also
+
+Other Execution Context API:
+[`db_context_command_cancel()`](https://databrickslabs.github.io/brickster/reference/db_context_command_cancel.md),
+[`db_context_command_parse()`](https://databrickslabs.github.io/brickster/reference/db_context_command_parse.md),
+[`db_context_command_run()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run.md),
+[`db_context_command_run_and_wait()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run_and_wait.md),
+[`db_context_command_status()`](https://databrickslabs.github.io/brickster/reference/db_context_command_status.md),
+[`db_context_create()`](https://databrickslabs.github.io/brickster/reference/db_context_create.md),
+[`db_context_destroy()`](https://databrickslabs.github.io/brickster/reference/db_context_destroy.md),
+[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md),
+[`db_repl()`](https://databrickslabs.github.io/brickster/reference/db_repl.md)
 
 ## Methods
 
@@ -37,7 +53,7 @@ Create a new context manager object.
 
     db_context_manager$new(
       cluster_id,
-      language = c("r", "py", "scala", "sql", "sh"),
+      language = c("r", "python", "py", "scala", "sql", "sh"),
       host = db_host(),
       token = db_token()
     )
@@ -50,7 +66,7 @@ Create a new context manager object.
 
 - `language`:
 
-  One of `r`, `py`, `scala`, `sql`, or `sh`.
+  One of `r`, `python` (or `py`), `scala`, `sql`, or `sh`.
 
 - `host`:
 
@@ -80,7 +96,10 @@ Execute a command against a Databricks cluster
 
 #### Usage
 
-    db_context_manager$cmd_run(cmd, language = c("r", "py", "scala", "sql", "sh"))
+    db_context_manager$cmd_run(
+      cmd,
+      language = c("r", "python", "py", "scala", "sql", "sh")
+    )
 
 #### Arguments
 
@@ -90,7 +109,7 @@ Execute a command against a Databricks cluster
 
 - `language`:
 
-  One of `r`, `py`, `scala`, `sql`, or `sh`.
+  Defaults to the language used when creating the manager.
 
 ------------------------------------------------------------------------
 

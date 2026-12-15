@@ -14,7 +14,8 @@ db_context_command_run_and_wait(
   options = list(),
   parse_result = TRUE,
   host = db_host(),
-  token = db_token()
+  token = db_token(),
+  poll_timeout = Inf
 )
 ```
 
@@ -59,9 +60,19 @@ db_context_command_run_and_wait(
   Databricks workspace token, defaults to calling
   [`db_token()`](https://databrickslabs.github.io/brickster/reference/db_token.md).
 
+- poll_timeout:
+
+  Maximum number of seconds to spend waiting for the command, including
+  submission time. Defaults to `Inf`. The limit is checked between
+  requests. A timeout stops polling and leaves the command running.
+  Check its ID with
+  [`db_context_command_status()`](https://databrickslabs.github.io/brickster/reference/db_context_command_status.md).
+
 ## Value
 
-Endpoint-specific output.
+When `parse_result = FALSE`, the final command status as a list.
+Otherwise the command text, a rendered image, or `NULL` after displaying
+a table, HTML, or an error message.
 
 ## See also
 
@@ -72,4 +83,6 @@ Other Execution Context API:
 [`db_context_command_status()`](https://databrickslabs.github.io/brickster/reference/db_context_command_status.md),
 [`db_context_create()`](https://databrickslabs.github.io/brickster/reference/db_context_create.md),
 [`db_context_destroy()`](https://databrickslabs.github.io/brickster/reference/db_context_destroy.md),
-[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md)
+[`db_context_manager`](https://databrickslabs.github.io/brickster/reference/db_context_manager.md),
+[`db_context_status()`](https://databrickslabs.github.io/brickster/reference/db_context_status.md),
+[`db_repl()`](https://databrickslabs.github.io/brickster/reference/db_repl.md)

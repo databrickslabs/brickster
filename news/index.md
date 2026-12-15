@@ -2,6 +2,21 @@
 
 ## brickster (development version)
 
+- [`db_context_command_run()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run.md)
+  requires exactly one of `command` and `command_file`.
+- [`db_context_command_run_and_wait()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run_and_wait.md)
+  parses Python results with the default or explicit language and waits
+  for cancellation to finish.
+- [`db_context_command_run_and_wait()`](https://databrickslabs.github.io/brickster/reference/db_context_command_run_and_wait.md)
+  accepts `poll_timeout` in seconds. The default remains unlimited.
+- [`db_repl()`](https://databrickslabs.github.io/brickster/reference/db_repl.md)
+  checks that all display packages can load before starting a cluster.
+  Standalone text and error results no longer require those packages.
+- [`db_repl()`](https://databrickslabs.github.io/brickster/reference/db_repl.md)
+  and `db_context_manager` accept both `python` and `py`. Switch to
+  Python with `:python` or `:py`.
+- `db_context_manager` uses the selected language by default, sends
+  multiline commands together and stops if the cluster is terminating.
 - `db_current_cloud(perform_request = FALSE)` returns a request without
   contacting the workspace. Cloud detection skips node types with
   missing instance families.
